@@ -117,6 +117,10 @@ for e in ev: byday[e['_t'].astimezone(NY).date()].append(e)
 imgs={}
 for p in glob.glob('bear-ideas_charts_by_outcome/*/*'):
     imgs[os.path.basename(p).split('_')[0].lstrip('0')]='../'+p.replace(os.sep,'/')
+if not imgs and os.path.isfile(os.path.join(DATA_DIR,'trades_index.js')):
+    # no screenshots folder here (e.g. building on another machine): keep the links already published
+    imgs={str(o['id']):o['img'] for o in read_trade_index() if o.get('img')}
+    print('screenshots folder not found; kept',len(imgs),'existing chart links')
 out=[]; need=collections.defaultdict(set)
 for t in trades:
     b=bt.get(t['trade_id'])
@@ -157,7 +161,7 @@ import numpy as np
 def all_minutes(inst):
     ms=[];cs=[]
     d=date(2022,6,1)
-    while d<=date(2026,11,6):
+    while d<=date.today():
         rec=day_raw(inst,d)
         if rec:
             base=int(datetime(d.year,d.month,d.day,tzinfo=UTC).timestamp())//60
