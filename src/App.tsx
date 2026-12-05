@@ -4,6 +4,7 @@ import { loadEtf, loadEtfM1, loadM1, loadM1Keys, loadSeries, loadTrade, loadTrad
 import { useSaved } from './lib/storage';
 import { SESSION_LEN } from './lib/session';
 import { SessionBar, SessionSummary } from './components/Session';
+import { Help } from './components/Help';
 import { MIX_SHARE, applyAnswer, dueText, isDue, nextDue, seedPile, type PileStatus } from './lib/pile';
 import { aggBars, bandStateAt, rsi, rsiAt, tramaSideAt } from './lib/indicators';
 import { entrySwing, swingBreakMinute } from './lib/levels';
@@ -54,7 +55,10 @@ export function App() {
   const [poolSize, setPoolSize] = useState(0);
   const [flashSize, setFlashSize] = useState(false);
   const [sessionLosses, setSessionLosses] = useState(0);
-  const [overlay, setOverlay] = useState<'history' | 'charts' | 'session' | null>(null);
+  const [overlay, setOverlay] = useState<'history' | 'charts' | 'session' | 'help' | null>(null);
+  // first visit: open "How to play" once (remembered per browser)
+  useEffect(() => { try { if (!localStorage.getItem('rsiHelpSeen')) setOverlay('help'); } catch { /* storage blocked: skip */ } }, []);
+  const closeHelp = () => { try { localStorage.setItem('rsiHelpSeen', '1'); } catch { /* blocked */ } setOverlay(null); };
   const [chartCount, setChartCount] = useState(0);
   const [chartsVersion, setChartsVersion] = useState(0);
 
@@ -223,7 +227,8 @@ export function App() {
     if (tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase(), r = roundRef.current;
     if (overlay === 'session' && k === 'enter') { startSession(); e.preventDefault(); return; }
-    if (k === 'escape') { setOverlay(null); return; }
+    if (e.key === '?') { if (overlay === 'help') closeHelp(); else setOverlay('help'); e.preventDefault(); return; }
+    if (k === 'escape') { if (overlay === 'help') closeHelp(); else setOverlay(null); return; }
     if (k === 'h') { setOverlay(overlay === 'history' ? null : 'history'); return; }
     if (overlay || !r) return;
     if (r.stage === 'guess') { if (k === 'c') answer('C'); else if (k === 'p') answer('P'); else if (k === 'd') pickSize('Daytrade'); else if (k === 'l') pickSize('Lotto'); else if (k === 'k') skip(); else return; }
@@ -250,7 +255,7 @@ export function App() {
   const loadingMsg = !trades ? "Loading RSI Trader's trades…" : pending ? 'Loading trade…' : undefined;
   return (
     <>
-      <Header filters={filters} onFilter={setFilters} answers={saved.a} chartCount={chartCount} onHistory={() => setOverlay('history')} onCharts={() => setOverlay('charts')} inSession={!!saved.session} onSession={startSession} />
+      <Header filters={filters} onFilter={setFilters} answers={saved.a} chartCount={chartCount} onHistory={() => setOverlay('history')} onCharts={() => setOverlay('charts')} inSession={!!saved.session} onSession={startSession} onHelp={() => setOverlay('help')} />
       {saved.session && <SessionBar session={saved.session} onEnd={() => setOverlay('session')} />}
       <main>
         <div className="leftcol">
@@ -295,6 +300,7 @@ export function App() {
         onNew={startSession} onDone={() => { endSession(); setOverlay(null); if (!roundRef.current || roundRef.current.stage === 'done') next(); }}
         onPile={() => { endSession(); setOverlay(null); setFilters({ ...DEFAULT_FILTERS, fSeen: 'miss' }); }}
         onOpen={(id) => reopen(id)} />}
+      {overlay === 'help' && <Help onClose={closeHelp} />}
       {overlay === 'charts' && <ChartsDialog onClose={() => setOverlay(null)} onChanged={refreshCharts} />}
     </>
   );

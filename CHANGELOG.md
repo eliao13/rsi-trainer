@@ -2,6 +2,10 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.15.0
+- "How to play": opens on a first visit, then from the ? button in the header or the ? key. Four steps: make the call (size and side), read it his way (4h bias, the RSI bands, divergence, TRAMA and VWAP), play it out, review (mistakes pile, sessions)
+- Every keyboard shortcut in one list, grouped by screen
+
 ## 2.14.0
 Checked against RSI Trader's own teaching (the June and September refreshers, his live streams and the playbook):
 - 15m band lesson now reads the band's shape: RSI outside an expanding band is a strong trend he doesn't fade; outside a flat or curling band is his "discount" / "expensive" zone, where he looks for the turn

@@ -328,3 +328,21 @@ button.link-row:hover .mono { color:var(--accent); }
 .chartnav .legend-held i { display:inline-block; width:14px; }
 .chartnav .legend-held i.you { height:10px; background:rgba(99,179,237,0.25); border:1px solid rgba(99,179,237,0.5); }
 .chartnav .legend-held i.him { height:3px; background:var(--accent); margin-left:6px; }
+
+/* help: how to play + shortcuts */
+.help-body { display:flex; flex-wrap:wrap; }
+.help-steps { flex:999 1 560px; min-width:0; padding:18px 24px; border-right:1px solid var(--line); max-width:860px; }
+.help-steps ol { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:18px; }
+.help-steps h3 { margin:0 0 6px; color:var(--accent); }
+.help-steps p, .help-steps li { font-size:15px; line-height:1.5; }
+.help-steps p { margin:0 0 6px; }
+.help-steps ul { margin:4px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:4px; }
+.help-steps .small { margin-top:18px; }
+.help-keys { flex:1 1 320px; max-width:440px; padding:18px 20px; }
+.key-group { margin-bottom:14px; }
+.key-group-name { font:600 11px var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--dim2); margin-bottom:4px; }
+.help-keys table td { padding:4px 0; border-bottom:1px solid #1B1F21; font-size:14px; font-weight:400; text-align:left; font-family:var(--sans); }
+.help-keys td.keys { width:110px; white-space:nowrap; }
+.help-keys td.keys kbd { margin:0 4px 0 0; font-size:12px; padding:1px 6px; color:var(--text); }
+#bHelp { font-family:var(--mono); min-width:36px; }
+@media (max-width:700px) { .help-steps { padding:14px 12px; border-right:0; } .help-keys { max-width:none; padding:14px 12px; } }
