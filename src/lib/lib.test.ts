@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Trade } from '../types';
-import { aggBars, bands, rsi, trama, vwapOnChart } from './indicators';
+import { aggBars, bandStateAt, bands, rsi, trama, tramaSideAt, vwapOnChart } from './indicators';
 import { bearStyle, firstTouch, lessonLines, optAt, pctAt } from './trade';
 import { noteCutoff, relevantFor, timeline } from './messages';
 import { idFromName } from './charts';
@@ -15,6 +15,24 @@ function trade(over: Partial<Trade> = {}): Trade {
 const pathOf = (pcts: number[]): [number, number][] => pcts.map((p, i) => [i + 1, Math.round(100 + p)]);
 
 describe('indicators', () => {
+  it('band state: widening RSI swings read as expanding, steady ones as flat, shrinking ones as curling', () => {
+    // 5-minute bars; RSI swings set by the size of alternating moves
+    const series = (amp: (i: number) => number) => {
+      const c = [100]; for (let i = 1; i < 200; i++) c.push(c[i - 1] + (i % 2 ? 1 : -1) * amp(i) + (i % 7 === 0 ? 0.3 : 0));
+      return { t: c.map((_, i) => i), o: c, h: c.map((v) => v + 0.1), l: c.map((v) => v - 0.1), c };
+    };
+    const end = 200 * 300; // after the last bar
+    expect(bandStateAt(series(() => 1), end, 5)).toBe('flat');
+    expect(bandStateAt(series((i) => (i > 194 ? 6 : 1)), end, 5)).toBe('expanding');
+    expect(bandStateAt(null, end, 5)).toBeNull();
+  });
+  it('TRAMA side: price trending up closes above TRAMA, trending down below', () => {
+    // trends with pullbacks (a pure staircase makes TRAMA track the close exactly)
+    const up = Array.from({ length: 120 }, (_, i) => 100 + i * 0.5 + 3 * Math.sin(i / 2)), down = up.map((v) => 300 - v);
+    const S = (c: number[]) => ({ t: c.map((_, i) => i), o: c, h: c.map((v) => v + 0.2), l: c.map((v) => v - 0.2), c });
+    expect(tramaSideAt(S(up), 120 * 300, 5)).toBe('above');
+    expect(tramaSideAt(S(down), 120 * 300, 5)).toBe('below');
+  });
   it('VWAP: hlc3 x volume from the session start, regrouped per timeframe, reset each day, scaled to the chart', () => {
     // three 5-minute ETF bars on day 1 (one 15-minute bucket) and one on day 2; h = l = c, so hlc3 = c
     const d1 = 999990, d2 = d1 + 24 * 60;

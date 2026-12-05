@@ -91,9 +91,9 @@ describe('4h band rule, as he actually traded it', () => {
     const f = fade4hStat([{ b4: b4(80), r: 'P' }, { b4: b4(80), r: 'C' }, { b4: b4(20), r: 'C' }, { b4: b4(50), r: 'P' }, { b4: null, r: 'C' }]);
     expect(f).toEqual({ n: 3, against: 2 });
   });
-  it('the lesson reports the playbook rule and what he did', () => {
+  it('the lesson reports his rule (back inside and the bands flatten) and what he did', () => {
     const L = lessonLines(trade({ r: 'P', b4: b4(80) }), null, {}, { n: 10, against: 7 }).join(' ');
-    expect(L).toContain('playbook says');
+    expect(L).toContain('back inside and the bands flatten');
     expect(L).toContain('about 70%');
     expect(L).toContain('context, not a filter');
   });
@@ -135,5 +135,28 @@ describe('v2.4.1', () => {
     expect(at('Taking full profit ladies')).toBe(20);
     expect(at('will close it out if we break this')).toBeNull();
     expect(exitMinute(trade({ ev: [{ m: 4, k: 'trim', p: 20 }, { m: 9, k: 'update', p: 35 }] }), 60)).toBe(9); // no exit post: last trim/update
+  });
+});
+
+describe('15m band shape and TRAMA in the lesson (his refresher rules)', () => {
+  const r15below: [number, number, number, number] = [20, 45, 65, 25]; // RSI under the lower band
+  it('outside an expanding band is a strong trend he does not fade', () => {
+    const fade = lessonLines(trade({ r: 'C' }), r15below, { band15: 'expanding' }).join(' ');
+    expect(fade).toContain("doesn't fade that");
+    expect(fade).toContain('scalp at best');
+    const withIt = lessonLines(trade({ r: 'P' }), r15below, { band15: 'expanding' }).join(' ');
+    expect(withIt).toContain('the continuation');
+  });
+  it('outside a flat band is his discount zone, a likely turn', () => {
+    const L = lessonLines(trade({ r: 'C' }), r15below, { band15: 'flat' }).join(' ');
+    expect(L).toContain('"discount zone"');
+    expect(L).toContain('expecting the turn');
+    expect(L).not.toContain("doesn't fade");
+  });
+  it('TRAMA: calls above it are his side; below it, TRAMA is the target', () => {
+    expect(lessonLines(trade({ r: 'C' }), null, { trama5: 'above', trama15: 'above' }).join(' ')).toContain("his side for calls");
+    expect(lessonLines(trade({ r: 'C' }), null, { trama5: 'above', trama15: 'below' }).join(' ')).toContain('scalp until the 15m clears TRAMA');
+    expect(lessonLines(trade({ r: 'C' }), null, { trama5: 'below' }).join(' ')).toContain('first target is TRAMA');
+    expect(lessonLines(trade({ r: 'P' }), null, { trama5: 'below', trama15: 'below' }).join(' ')).toContain('his side for puts');
   });
 });

@@ -2,6 +2,13 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.14.0
+Checked against RSI Trader's own teaching (the June and September refreshers, his live streams and the playbook):
+- 15m band lesson now reads the band's shape: RSI outside an expanding band is a strong trend he doesn't fade; outside a flat or curling band is his "discount" / "expensive" zone, where he looks for the turn
+- New lesson line on TRAMA, his trend line: calls want price above the 5m and 15m TRAMA, puts below; on the wrong side, TRAMA is the first target until price closes through it. TRAMA is in the checklist too
+- 4h rule worded as he teaches it: don't fight a 4h RSI outside its bands until it's back inside and the bands flatten
+- The rule-based exit says it's simplified and gives his actual plan (20% at the first level, 40% at the second then stop to break-even, 20–30%, about 10% runners)
+
 ## 2.13.0
 - Chart: your hold is a soft blue band from the entry to your exit (or the close if you held), growing as the replay plays
 - At review, an amber strip under the price shows how long RSI Trader held (entry to when he said he was out, or his last trim); a small legend sits by the zoom buttons

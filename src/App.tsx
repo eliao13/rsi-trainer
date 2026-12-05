@@ -5,7 +5,7 @@ import { useSaved } from './lib/storage';
 import { SESSION_LEN } from './lib/session';
 import { SessionBar, SessionSummary } from './components/Session';
 import { MIX_SHARE, applyAnswer, dueText, isDue, nextDue, seedPile, type PileStatus } from './lib/pile';
-import { aggBars, rsi, rsiAt } from './lib/indicators';
+import { aggBars, bandStateAt, rsi, rsiAt, tramaSideAt } from './lib/indicators';
 import { entrySwing, swingBreakMinute } from './lib/levels';
 import { findDivergences } from './lib/divergence';
 import { fade4hStat, firstTouch, maxStep, pctAt, sizeable } from './lib/trade';
@@ -69,7 +69,8 @@ export function App() {
     if (!shownTrade || !series) return { swing: null as number | null, swingBreakM: null as number | null, ready: false };
     const divs = (mins: number) => { const B = aggBars(series, shownTrade.t, mins); return findDivergences(B, rsi(B.c)); };
     const swing = entrySwing(series, shownTrade);
-    return { swing, swingBreakM: swingBreakMinute(series, shownTrade, swing), div5: divs(5), div15: divs(15), ready: true };
+    return { swing, swingBreakM: swingBreakMinute(series, shownTrade, swing), div5: divs(5), div15: divs(15),
+      band15: bandStateAt(series, shownTrade.t, 15), trama5: tramaSideAt(series, shownTrade.t, 5), trama15: tramaSideAt(series, shownTrade.t, 15), ready: true };
   }, [shownTrade, series]);
 
   // The latest round, readable synchronously by handlers (keyboard, tests) between renders.

@@ -1,3 +1,4 @@
+import type { BandState } from './indicators';
 import type { ExitPlan, RsiState, Size, Trade } from '../types';
 import { CHART_STOP } from '../types';
 import type { Divergence } from './divergence';
@@ -60,7 +61,11 @@ export function bearStyle(t: Trade, swingBreakM?: number | null, trimAt = 23): {
   return trimmed ? half(last, 'held to the close') : { r: last, txt: 'never reached +' + T + '%; held to the close' };
 }
 
-export interface ChartFacts { div15?: Divergence[]; div5?: Divergence[]; swing?: number | null; swingBreakM?: number | null }
+export interface ChartFacts {
+  div15?: Divergence[]; div5?: Divergence[]; swing?: number | null; swingBreakM?: number | null;
+  band15?: BandState | null; // shape of the 15m RSI bands at entry
+  trama5?: 'above' | 'below' | null; trama15?: 'above' | 'below' | null; // price vs TRAMA 34 at entry
+}
 /** How often RSI Trader traded against a 4h RSI outside its bands, across all trades. */
 export interface FadeStat { n: number; against: number }
 
@@ -84,19 +89,36 @@ export function lessonLines(t: Trade, r15: RsiState | null, facts: ChartFacts = 
     const trendUp = t.b4[0] > t.b4[2];
     const usual = fade ? ' (he does in about ' + share(fade) + '% of trades like this)' : '';
     const rare = fade ? ' (he only does in about ' + (100 - share(fade)) + '% of trades like this)' : '';
-    L.push('The 4h RSI was <b>' + (trendUp ? 'above its upper band' : 'below its lower band') + '</b>. The playbook says don\'t fight that trend until it closes back inside, ' +
+    L.push('The 4h RSI was <b>' + (trendUp ? 'above its upper band' : 'below its lower band') + '</b>. His rule: don\'t fight that trend until RSI is back inside and the bands flatten, ' +
       (trendUp === isCall ? 'and here he traded with it' + rare + '.' : 'but here he traded against it, fading the stretched 4h' + usual + '. In practice this rule is context, not a filter.'));
   } else if (t.b4) {
     const withBias = (t.b4[0] >= t.b4[1]) === isCall;
     L.push(withBias ? 'RSI Trader traded <b>with</b> the 4h bias (RSI ' + (isCall ? 'above' : 'below') + ' its median).' : 'RSI Trader traded <b>against</b> the 4h bias. By his checklist that makes it a scalp, so expect quick trims, not a runner.');
   }
   if (r15) {
-    if (r15[0] < r15[3]) L.push('The 15m RSI was <b>below its lower band</b>, which he reads as a temporary bottom. ' + (isCall ? 'He bought calls into it, a band fade.' : 'He still took puts, so he saw continuation.'));
-    else if (r15[0] > r15[2]) L.push('The 15m RSI was <b>above its upper band</b>, which he reads as a temporary top. ' + (!isCall ? 'He bought puts into it, a band fade.' : 'He still took calls, so he saw continuation.'));
-    else {
+    // Outside the band means different things by the band's shape: expanding = strong trend (he doesn't
+    // fade it); flat or curling in = that side is running out of room (his discount / expensive zone).
+    const band = facts.band15, out = r15[0] < r15[3] ? 'below' : r15[0] > r15[2] ? 'above' : null;
+    const shape = band === 'expanding' ? 'with the bands <b>expanding</b>' : band === 'flat' ? 'with the bands <b>flat</b>' : band === 'curling' ? 'with the bands <b>curling in</b>' : '';
+    if (out) {
+      const down = out === 'below', withTrend = down !== isCall; // puts below the band, calls above = going with it
+      if (band === 'expanding') L.push('The 15m RSI was <b>' + out + ' its ' + (down ? 'lower' : 'upper') + ' band</b> ' + shape + ': the trend is strong, and he doesn\'t fade that. ' +
+        (withTrend ? 'He went with it, the continuation.' : 'He traded against it anyway, which by his rule is a scalp at best.'));
+      else L.push('The 15m RSI was <b>' + out + ' its ' + (down ? 'lower' : 'upper') + ' band</b>' + (shape ? ' ' + shape : '') + ': ' +
+        (band ? 'the ' + (down ? 'selling' : 'buying') + ' is running out of room, his ' + (down ? '"discount zone"' : '"expensive zone"') + '. ' : 'a stretched move. ') +
+        (withTrend ? 'He still went with the move, so he saw continuation.' : 'He ' + (isCall ? 'bought calls' : 'bought puts') + ' into it, expecting the turn.'));
+    } else {
       const below = r15[0] < r15[1], isFade = below === isCall;
-      L.push('The 15m RSI was ' + (below ? 'below' : 'above') + ' its median and inside the bands. ' + (isFade ? (isCall ? 'He bought the dip, expecting RSI to reclaim the median.' : 'He shorted the pop, expecting RSI to lose the median.') : 'He traded in the direction of the 15m.'));
+      L.push('The 15m RSI was ' + (below ? 'below' : 'above') + ' its median and inside the bands' + (shape ? ', ' + shape : '') + '. ' + (isFade ? (isCall ? 'He bought the dip, expecting RSI to reclaim the median.' : 'He shorted the pop, expecting RSI to lose the median.') : 'He traded in the direction of the 15m.'));
     }
+  }
+  // TRAMA is his trend line: calls want price above it, puts below; until then it is the target.
+  if (facts.trama5) {
+    const want = isCall ? 'above' : 'below', on5 = facts.trama5 === want, on15 = facts.trama15 == null ? null : facts.trama15 === want;
+    L.push('Price was <b>' + facts.trama5 + ' the 5m TRAMA</b>' + (facts.trama15 ? ' and ' + facts.trama15 + ' the 15m TRAMA' : '') + '. ' +
+      (on5 && on15 !== false ? 'That\'s his side for ' + (isCall ? 'calls' : 'puts') + ': TRAMA is trend.'
+        : on5 ? 'On his side on the 5m but not the 15m yet, so he\'d treat it as a scalp until the 15m clears TRAMA.'
+        : 'Against his rule ("calls above TRAMA, puts below"), so the first target is TRAMA itself; it isn\'t confirmed until price closes through it.'));
   }
   const divNote = (tf: string, d?: Divergence[]) => {
     if (!d) return;

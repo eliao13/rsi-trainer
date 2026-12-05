@@ -124,3 +124,30 @@ export function vwapOnChart(bars: Series, etf: EtfSeries | null, mins: number): 
   }
   return out;
 }
+
+export type BandState = 'expanding' | 'flat' | 'curling';
+/**
+ * Shape of the RSI's Bollinger Bands at entry on a timeframe: band width now vs 3 bars earlier.
+ * More than +5% wider = expanding (room to move, the trend is strong), more than 5% narrower =
+ * curling in (volatility being pulled back, a move building), else flat (that side is running out).
+ */
+export function bandStateAt(S: Series | null, entrySec: number, mins: number): BandState | null {
+  if (!S) return null;
+  const B = aggBars(S, entrySec, mins);
+  if (B.c.length < 60) return null;
+  const bb = bands(rsi(B.c.slice(-300))), i = bb.up.length - 1;
+  const w = (k: number) => (bb.up[k] == null || bb.lo[k] == null ? null : (bb.up[k] as number) - (bb.lo[k] as number));
+  const now = w(i), before = w(i - 3);
+  if (now == null || before == null || before <= 0) return null;
+  const ch = now / before - 1;
+  return ch > 0.05 ? 'expanding' : ch < -0.05 ? 'curling' : 'flat';
+}
+
+/** Which side of TRAMA 34 the last completed bar closed on at entry (his trend line). */
+export function tramaSideAt(S: Series | null, entrySec: number, mins: number): 'above' | 'below' | null {
+  if (!S) return null;
+  const B = aggBars(S, entrySec, mins), n = B.c.length;
+  if (n < 70) return null;
+  const T = trama(B.h, B.l, B.c, 34), v = T[n - 1];
+  return v == null ? null : B.c[n - 1] >= v ? 'above' : 'below';
+}
