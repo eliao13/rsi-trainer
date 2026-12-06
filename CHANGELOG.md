@@ -2,6 +2,10 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.16.0
+- 53 new trades from RSI Trader's Divergence Den server, Nov 10–30, 2026 (SPY, QQQ, SPX, IWM; his TSLA and NVDA calls aren't covered). 2,777 trades in all
+- Index prices and 1-minute charts through Dec 1, 2026; 4h and daily RSI bias, SPY/QQQ/IWM VWAP updated to match
+
 ## 2.15.0
 - "How to play": opens on a first visit, then from the ? button in the header or the ? key. Four steps: make the call (size and side), read it his way (4h bias, the RSI bands, divergence, TRAMA and VWAP), play it out, review (mistakes pile, sessions)
 - Every keyboard shortcut in one list, grouped by screen

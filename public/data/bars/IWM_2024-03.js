@@ -1,0 +1,1 @@
+(window.BEAR_BARS=window.BEAR_BARS||{})["IWM_2024-03"]={"t":[],"o":[],"h":[],"l":[],"c":[],"scale":100};
