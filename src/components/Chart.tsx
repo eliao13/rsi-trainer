@@ -15,6 +15,7 @@ interface Props {
   divs?: Divergence[]; // divergences on this timeframe, as indexes into its bars (shown after answering)
   showTrama?: boolean; // TRAMA 34 overlay
   showVwap?: boolean; etf?: EtfSeries | null; // session VWAP from the ETF's bars
+  noHold?: boolean; // flashcards: you didn't play it out, so no "you held" band
 }
 interface Geo { i0: number; bw: number; padL: number; nb: number; maxPan: number; slots: number }
 /** Review-only view: `pan` bars scrolled back from the default right edge, `zoom` > 1 shows fewer bars. */
@@ -112,7 +113,7 @@ export function Chart(props: Props) {
       <canvas id="chart" ref={ref} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onPointerLeave={(e) => { onUp(e); setHover(null); }} onDoubleClick={() => setView(NO_VIEW)} />
       {canMove && <div className="chartnav">
-        <span className="legend-held"><i className="you" />you held <i className="him" />he held</span>
+        <span className="legend-held">{!props.noHold && <><i className="you" />you held </>}<i className="him" />he held</span>
         <span className="hint">Drag to scroll back · wheel or pinch to zoom</span>
         <button onClick={() => zoomBy(1 / 1.4)} aria-label="Zoom out">−</button>
         <button onClick={() => zoomBy(1.4)} aria-label="Zoom in">+</button>
@@ -122,7 +123,7 @@ export function Chart(props: Props) {
   );
 }
 
-function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, stage, userExit, swing, divs, showTrama, showVwap, etf }: Props, hover: number | null, view: View = NO_VIEW): Geo | null {
+function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, stage, userExit, swing, divs, showTrama, showVwap, etf, noHold }: Props, hover: number | null, view: View = NO_VIEW): Geo | null {
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const x = cv.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
@@ -191,7 +192,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
     const xEntry = padL + (ie - i0 + 1) * bw + ((entrySec - (B.t[ie] + barSec)) / barSec) * bw;
     const xAt = (m: number) => xEntry + ((m * 60) / barSec) * bw;
     const clampX = (v: number) => Math.max(padL, Math.min(W - padR, v));
-    if (stage !== 'guess') {
+    if (stage !== 'guess' && !noHold) {
       const end = userExit ? userExit.m : Math.min(step, maxStep(cur));
       const a = clampX(xEntry), b = clampX(xAt(end));
       if (b > a) { x.fillStyle = 'rgba(99,179,237,0.13)'; x.fillRect(a, top, b - a, hP); }

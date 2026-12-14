@@ -2,6 +2,11 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.17.0
+- Flashcards (the F key, or Flashcards / Cards in the header): 20 quick calls on RSI Trader's entries with no replay. The front shows the 5m chart at his entry (TRAMA, VWAP, 15 min view) and the 4h and daily bias; flip to see what he took, his first trim, the best and the close, and his reasons
+- Cards use your Ticker, Setup, Entry time and Year filters, put trades you haven't played first, and mix in due mistakes-pile trades. Misses go on the same pile; right answers move pile trades toward clearing
+- A card you hadn't played before is saved to History as "card" (no exit); an answer from the full game is never overwritten
+
 ## 2.16.0
 - 53 new trades from RSI Trader's Divergence Den server, Nov 10–30, 2026 (SPY, QQQ, SPX, IWM; his TSLA and NVDA calls aren't covered). 2,777 trades in all
 - Index prices and 1-minute charts through Dec 1, 2026; 4h and daily RSI bias, SPY/QQQ/IWM VWAP updated to match

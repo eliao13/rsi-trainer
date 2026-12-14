@@ -73,6 +73,7 @@ export interface Answer {
   exit?: number;
   exitM?: number;
   exitWhy?: ExitWhy;
+  fc?: boolean; // answered as a flashcard (no replay, so no exit)
 }
 
 export interface Filters {

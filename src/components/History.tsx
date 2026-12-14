@@ -107,7 +107,7 @@ export function History({ trades, answers, skips, pile, cleared, onDrill, onClos
                   <td className={'hidemob ' + (b === 'against' ? 'bad' : 'dim')}>{b === 'with' ? 'WITH' : b === 'against' ? 'AGAINST' : '–'}</td>
                   <td className={a.match ? '' : 'bad'}>{a.match ? '✓' : '✗'} {sideWord(a.g)}</td>
                   <td className="hidemob">{!sizeable(t) ? <span className="dim" title="RSI Trader didn't label this Daytrade or Lotto, so size isn't graded">— {t.setup.toUpperCase()}</span> : a.size ? <span className={a.sizeOk ? '' : 'bad'}>{a.sizeOk ? '✓' : '✗'} {a.size.toUpperCase()}</span> : '–'}</td>
-                  <td className={'num ' + (hasExit ? (a.match ? tone(a.exit!) : 'dim') : '')} title={a.match ? undefined : "On RSI Trader's side; not counted in your average"}>{hasExit ? pct(a.exit!) + (a.match ? '' : '*') : '–'}</td>
+                  <td className={'num ' + (hasExit ? (a.match ? tone(a.exit!) : 'dim') : '')} title={a.match ? undefined : "On RSI Trader's side; not counted in your average"}>{hasExit ? pct(a.exit!) + (a.match ? '' : '*') : a.fc ? <span className="dim" title="Answered as a flashcard, so there's no exit">card</span> : '–'}</td>
                   <td className="num hidemob dim">{t.t1 != null ? pct(t.t1) : '–'}</td>
                   <td className="hidemob small">{(a.note || '').slice(0, 60)}</td>
                 </tr>
