@@ -43,6 +43,7 @@ for x in sorted(dd, key=lambda r: r['time_utc']):
         d0 = date.fromisoformat(day)
         m, dd_ = (int(v) for v in x['exp'].split('/'))
         exp = date(d0.year, m, dd_)
+        if (d0 - exp).days > 180: exp = date(d0.year + 1, m, dd_)  # posted in late December for a January expiry
         if exp < d0: exp = d0  # typo in his post (e.g. "11/23" on Nov 24)
         setup = 'Lotto' if x['head'].upper().startswith('LOTTO') else x['head'].rstrip(':') or 'Daytrade'
         strike = x['strike'].rstrip('0').rstrip('.') if '.' in x['strike'] else x['strike']

@@ -5,7 +5,8 @@ VWAP overlay. The app computes VWAP itself from these bars on each timeframe, as
                                           -> public/data/etf/<CI>_YYYY-MM.js
   python scripts/fetch_etf_bars.py --m1   1-minute bars for every trade day (the 1-minute chart only
                                           covers trade days) -> public/data/etf/m1_<CI>_YYYY.js
-  add --force to refetch files that already exist
+  add --force to refetch files that already exist; --since YYYY-MM refetches that month and later ones
+  (months that were still in progress when last fetched)
 
 Each file holds: t (bar start in epoch minutes, delta-encoded), h, l, c (price x 1000, integers),
 v (shares). Bars are 09:30-16:00 ET only, unadjusted. Credentials: ALPACA_KEY_ID and ALPACA_SECRET
@@ -21,6 +22,7 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ROOT = os.path.join(REPO, 'public', 'data')
 OUT = os.path.join(ROOT, 'etf')
 FORCE = '--force' in sys.argv
+SINCE = sys.argv[sys.argv.index('--since') + 1] if '--since' in sys.argv else None
 AUTH = ({'APCA-API-KEY-ID': os.environ['ALPACA_KEY_ID'], 'APCA-API-SECRET-KEY': os.environ['ALPACA_SECRET']}
         if os.environ.get('ALPACA_KEY_ID') and os.environ.get('ALPACA_SECRET') else {})
 
@@ -79,7 +81,7 @@ def fetch_months():
     keys = sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'bars')) if f.endswith('.js'))
     for k in keys:
         ci, ym = k.rsplit('_', 1)
-        if ci not in ETF or (os.path.exists(os.path.join(OUT, k + '.js')) and not FORCE):
+        if ci not in ETF or (os.path.exists(os.path.join(OUT, k + '.js')) and not FORCE and not (SINCE and ym >= SINCE)):
             continue
         y, m = map(int, ym.split('-'))
         start = dt.datetime(y, m, 1, tzinfo=dt.timezone.utc) - dt.timedelta(days=1)
@@ -93,6 +95,25 @@ def fetch_months():
         f.write('window.RSI_ETF_KEYS=' + json.dumps(names) + ';')
 
 
+def existing_m1(ci):
+    """Days already in the committed m1_<ci>_<year>.js files, as {date: (T, H, L, C, V)}, so a fresh
+    checkout (no .m1cache) only fetches days it doesn't have."""
+    have = {}
+    for f in sorted(os.listdir(OUT)):
+        if not (f.startswith(f'm1_{ci}_') and f.endswith('.js')):
+            continue
+        src = open(os.path.join(OUT, f)).read()
+        o = json.loads(src[src.index(']=') + 2:].rstrip().rstrip(';'))
+        t, acc = 0, None
+        for i, dt_ in enumerate(o['t']):
+            t += dt_
+            d = dt.datetime.fromtimestamp(t * 60, dt.timezone.utc).astimezone(ET).date().isoformat()
+            acc = have.setdefault(d, ([], [], [], [], []))
+            for a, k in zip(acc, (None, 'h', 'l', 'c', 'v')):
+                a.append(t if k is None else o[k][i])
+    return have
+
+
 def fetch_m1():
     days = json.loads(subprocess.check_output(['node', '-e', "global.window={};require('./public/data/trades_index.js');"
         "const s={};for(const t of window.BEAR_TRADES){(s[t.ci]=s[t.ci]||new Set()).add(t.d)};"
@@ -102,9 +123,13 @@ def fetch_m1():
     for ci, ds in sorted(days.items()):
         if ci not in ETF:
             continue
+        have = {} if FORCE else existing_m1(ci)
         for d in ds:
             f = os.path.join(cache, f'{ci}_{d}.json')
             if os.path.exists(f) and not FORCE:
+                continue
+            if d in have:
+                json.dump(have[d], open(f, 'w'))
                 continue
             day = dt.date.fromisoformat(d)
             start = dt.datetime(day.year, day.month, day.day, 9, 0, tzinfo=ET)

@@ -35,16 +35,36 @@ RSI Trader's chart screenshots are never published with the site. Users load the
 
 ## Updating the data
 
-When new trades are added, run these in order, then commit and push `public/data/`:
+The raw inputs live in the private repo **rsi-trainer-data** (price zips, his alert history, the Divergence
+Den exports and the option pricer); see its README. Each month, export his Divergence Den
+`bears-ideas` channel from Discord to JSON (overlap with the last export is fine), then, with
+rsi-trainer-data checked out next to this repo:
 
 ```bash
-python build_data.py                        # trades, messages, option paths, 5-minute bars
-python build_data.py --m1-only              # 1-minute bars (needs the raw Dukascopy files, see above)
-python scripts/fetch_etf_bars.py            # VWAP: 5-minute ETF bars for any new month
-python scripts/fetch_etf_bars.py --m1       # VWAP: 1-minute ETF bars for any new trade day
+python scripts/update_data.py path/to/export.json
 ```
 
-Without the last two steps the new trades still work, but show no VWAP line.
+It copies the export into rsi-trainer-data, turns every export there into trades, downloads the
+Dukascopy prices missing since last time (it resumes if Dukascopy fails partway), prices the options,
+rebuilds `public/data/` (including the 1-minute bars), fetches the VWAP bars, runs the tests and the
+build, and prints a summary: new trades by ticker, any left out (TSLA, NVDA and other tickers without
+charts), and where the prices end. Nothing is committed: check a few new trades, then commit and push
+both repos, with a version bump and a CHANGELOG entry here. Options: `--data DIR` (default
+`../rsi-trainer-data`), `--to YYYY-MM-DD` (last price day, default yesterday), `--no-download`,
+`--no-etf`, `--no-tests`.
+
+The steps it runs, if you need one on its own:
+
+```bash
+python scripts/parse_divergence_den.py events.csv export.json ...   # Discord exports -> events
+python scripts/import_divergence_den.py RAW_DIR                    # events -> trades, appended to the history
+python build_data.py --raw RAW_DIR                                 # trades, messages, option paths, 5-minute bars
+python build_data.py --raw RAW_DIR --m1-only                       # 1-minute bars
+python scripts/fetch_etf_bars.py [--since YYYY-MM]                 # VWAP: 5-minute ETF bars for new (or growing) months
+python scripts/fetch_etf_bars.py --m1                              # VWAP: 1-minute ETF bars for new trade days
+```
+
+Without the VWAP steps (`--no-etf`) the new trades still work, but show no VWAP line.
 
 `fetch_etf_bars.py` pulls regular-hours bars with full-market (SIP) volume from Alpaca's free market-data API, so VWAP matches TradingView's default (session from 09:30, hlc3 × volume). It only fetches what is missing; add `--force` to fetch everything again. It needs an Alpaca key ID and secret sent as the `APCA-API-KEY-ID` and `APCA-API-SECRET-KEY` headers to `data.alpaca.markets`:
 
