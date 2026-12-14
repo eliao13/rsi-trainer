@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.tsbuildinfo
 public/data/etf/.m1cache/
+__pycache__/
