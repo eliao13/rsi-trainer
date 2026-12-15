@@ -44,8 +44,8 @@ def read_trade_index():
     src=open(f,encoding='utf-8').read()
     return json.loads(src[src.index('['):src.rindex(']')+1])
 OPT={'QQQ':'QQQUSUSD','SPY':'SPYUSUSD','SPX':'USA500IDXUSD','IWM':'IWMUSUSD'}
-CHART={'QQQ':'USATECHIDXUSD','SPY':'USA500IDXUSD','SPX':'USA500IDXUSD','IWM':'IWMUSUSD'}
-LABEL={'USATECHIDXUSD':'NDQ100','USA500IDXUSD':'SPX500','IWMUSUSD':'IWM'}
+CHART={'QQQ':'USATECHIDXUSD','SPY':'USA500IDXUSD','SPX':'USA500IDXUSD','IWM':'USSC2000IDXUSD'}  # index CFDs, as on his TradingView charts
+LABEL={'USATECHIDXUSD':'NDQ100','USA500IDXUSD':'SPX500','USSC2000IDXUSD':'US2000','IWMUSUSD':'IWM'}
 R=0.04; YEAR=365*24*60.0
 _z={}
 def zf(inst,yr):
@@ -100,7 +100,7 @@ def export_m1(trades, out_dir=DATA_DIR):
     open(os.path.join(out_dir,'m1_index.js'),'w',encoding='utf-8').write('window.BEAR_M1_KEYS='+json_dump(sorted(keys))+';')
 
 # ---------- 4-hour and daily candles for the 4h / 1D charts ----------
-# Anchored like the bias panel (and TradingView's CFD charts): 18:00 New York for the indexes, 09:30 for IWM.
+# Anchored like the bias panel (and TradingView's CFD charts): 18:00 New York.
 # A candle's key g = (minute + New York offset - anchor) // tf, with the offset taken at 12:00 UTC of the
 # minute's UTC day (it only changes on Sunday mornings, when there is no data). One file per instrument and
 # timeframe: g (delta-encoded) and OHLC, prices scaled like the 5-minute bars. The app joins these with

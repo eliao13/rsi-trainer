@@ -26,7 +26,7 @@ export interface Trade {
   dte: number;
   e: number; // entry price ($)
   note: string;
-  ci: string; // chart instrument (NDQ100, SPX500, IWM)
+  ci: string; // chart instrument (NDQ100, SPX500, US2000)
   mx: number; // best % the modelled option reached
   mxm: number; // minutes until that best
   path: [number, number][]; // [minutes after entry, modelled option price in cents]

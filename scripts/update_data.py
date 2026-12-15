@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import parse_divergence_den as pdd  # noqa: E402
 
 ET = ZoneInfo('America/New_York')
-INSTS = ['USA500IDXUSD', 'USATECHIDXUSD', 'SPYUSUSD', 'QQQUSUSD', 'IWMUSUSD']
+INSTS = ['USA500IDXUSD', 'USATECHIDXUSD', 'USSC2000IDXUSD', 'SPYUSUSD', 'QQQUSUSD', 'IWMUSUSD']
 FIRST_DD_ID = 3349  # Divergence Den trades continue after the Tailored Trades ids
 URL = 'https://datafeed.dukascopy.com/datafeed/{inst}/{y}/{m:02d}/{d:02d}/BID_candles_min_1.bi5'  # month is 0-based
 UA = {'User-Agent': 'Mozilla/5.0 (rsi-trainer data update)'}

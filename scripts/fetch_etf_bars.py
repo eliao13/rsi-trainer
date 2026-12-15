@@ -17,7 +17,7 @@ import json, os, sys, time, subprocess, urllib.request, urllib.parse, datetime a
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo('America/New_York')
-ETF = {'SPX500': 'SPY', 'NDQ100': 'QQQ', 'IWM': 'IWM'}  # chart instrument -> ETF RSI Trader trades
+ETF = {'SPX500': 'SPY', 'NDQ100': 'QQQ', 'US2000': 'IWM'}  # chart instrument -> ETF RSI Trader trades
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 ROOT = os.path.join(REPO, 'public', 'data')
 OUT = os.path.join(ROOT, 'etf')
