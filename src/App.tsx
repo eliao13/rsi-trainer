@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Answer, EtfSeries, ExitPlan, Filters, Series, Side, Size, Stage, Trade, TradeIndex, UserExit } from './types';
-import { loadEtf, loadEtfM1, loadM1, loadM1Keys, loadSeries, loadTrade, loadTrades, m1Key } from './lib/data';
+import type { Answer, EtfSeries, ExitPlan, Filters, HtfFile, Series, Side, Size, Stage, Trade, TradeIndex, UserExit } from './types';
+import { loadEtf, loadEtfM1, loadHtf, loadM1, loadM1Keys, loadSeries, loadTrade, loadTrades, m1Key } from './lib/data';
 import { useSaved } from './lib/storage';
 import { SESSION_LEN } from './lib/session';
 import { SessionBar, SessionSummary } from './components/Session';
@@ -53,6 +53,7 @@ export function App() {
   const [m1Avail, setM1Avail] = useState(false);
   const [etf5, setEtf5] = useState<EtfSeries | null>(null); // ETF bars for VWAP
   const [etf1, setEtf1] = useState<EtfSeries | null>(null);
+  const [htf, setHtf] = useState<HtfFile | null>(null); // 4h / daily candles for the shown timeframe
   const [poolSize, setPoolSize] = useState(0);
   const [flashSize, setFlashSize] = useState(false);
   const [sessionLosses, setSessionLosses] = useState(0);
@@ -108,6 +109,15 @@ export function App() {
     loadEtfM1(tradeOnScreen).then((e) => live && setEtf1(e));
     return () => { live = false; };
   }, [tf, tradeOnScreen, m1Avail]);
+
+  // 4h / daily candles: one small file per instrument and timeframe, loaded when that view is chosen.
+  useEffect(() => {
+    setHtf(null);
+    if (tf < 240 || !tradeOnScreen) return;
+    let live = true;
+    loadHtf(tradeOnScreen.ci, tf).then((f) => live && setHtf(f));
+    return () => { live = false; };
+  }, [tf, tradeOnScreen]);
 
   // Starting a round loads the trade's option prices and messages first (one month file, cached).
   const wanted = useRef<number | null>(null);
@@ -267,10 +277,10 @@ export function App() {
             {headTrade ? <>{round?.fromPile && !round.review && <span className="pill pile-pill" title="A trade you got wrong before, back for another try">From your mistakes pile</span>}<span className="big">{headTrade.tk}</span><span>{fmtDay.format(new Date(headTrade.t * 1000))} · {headTrade.hm} ET</span>{!round?.review && <span className="dim hidemob">{poolSize} trades in this set</span>}</>
               : !trades && <span className="dim">Loading RSI Trader's trades…</span>}
           </div>
-          <div className="tf"><span className="tflbl">Chart:</span> {m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits">1 min</button>}<button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button>
+          <div className="tf"><span className="tflbl">Chart:</span> {m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits">1 min</button>}<button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button id="tf240" className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)} title="4-hour candles from 18:00 New York, as on TradingView">4h</button><button id="tf1440" className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)} title="Daily candles, 18:00 to 18:00 New York">1D</button>
             <span className="tfnote">RSI 14 with Bollinger Bands on the RSI (34-bar median, 2σ). Tap or hover the chart to read a candle.</span>
-            <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => setShowTrama(!showTrama)} title="Show or hide TRAMA (length 34)">━ TRAMA 34</button>{(tf === 1 ? etf1 : etf5) && <button className="vw" aria-pressed={showVwap} onClick={() => setShowVwap(!showVwap)} title={"Session VWAP from 09:30, from " + t?.tk + " bars with full-market volume"}>━ VWAP</button>}</span></div>
-          <Chart showTrama={showTrama} showVwap={showVwap} etf={tf === 1 ? etf1 : etf5} trade={t || null} message={loadingMsg} series={tf === 1 ? m1 : series} step={round?.step || 0} tf={tf} stage={round?.stage || 'guess'} userExit={round?.userExit || null}
+            <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => setShowTrama(!showTrama)} title="Show or hide TRAMA (length 34)">━ TRAMA 34</button>{(tf === 1 ? etf1 : etf5) && tf < 240 && <button className="vw" aria-pressed={showVwap} onClick={() => setShowVwap(!showVwap)} title={"Session VWAP from 09:30, from " + t?.tk + " bars with full-market volume"}>━ VWAP</button>}</span></div>
+          <Chart htf={htf} showTrama={showTrama} showVwap={showVwap} etf={tf === 1 ? etf1 : etf5} trade={t || null} message={loadingMsg} series={tf === 1 ? m1 : series} step={round?.step || 0} tf={tf} stage={round?.stage || 'guess'} userExit={round?.userExit || null}
             swing={facts.swing} divs={tf === 5 ? facts.div5 : tf === 15 ? facts.div15 : undefined} />
         </section>
         {round && t && round.stage === 'done' && (<Results trade={t} facts={facts} fade={fade} guess={round.guess} size={round.size} userExit={round.userExit} answer={saved.a[t.id]} review={round.review} r15={r15}

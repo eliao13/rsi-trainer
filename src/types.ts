@@ -46,6 +46,9 @@ export type TradeIndex = Omit<Trade, 'path' | 'ev'>;
 export interface EtfSeries { base: number; t: number[]; h: number[]; l: number[]; c: number[]; v: number[] }
 export interface EtfFile { sym: string; t: number[]; h: number[]; l: number[]; c: number[]; v: number[] }
 
+/** 4-hour or daily candles, anchored in New York time (see build_data.py export_htf). g = candle key. */
+export interface HtfFile { tf: number; anchor: number; g: number[]; o: number[]; h: number[]; l: number[]; c: number[] }
+
 export interface Series {
   base?: number; // minutes per bar index; 5 when omitted
   t: number[];
@@ -110,5 +113,6 @@ declare global {
     RSI_ETF_KEYS?: string[];
     RSI_ETF_M1?: Record<string, EtfFile>;
     BEAR_BARS?: Record<string, { scale: number; t: number[]; o: number[]; h: number[]; l: number[]; c: number[] }>;
+    BEAR_HTF?: Record<string, { tf: number; anchor: number; scale: number; g: number[]; o: number[]; h: number[]; l: number[]; c: number[] }>;
   }
 }

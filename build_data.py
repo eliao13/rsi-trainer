@@ -3,6 +3,7 @@
 Usage (from anywhere):
     python build_data.py              # rebuild everything (trades, 5-min bars, 1-min bars)
     python build_data.py --m1-only    # only export 1-minute bars for the existing trades
+    python build_data.py --htf-only   # only export the 4-hour and daily candles
     python build_data.py --raw PATH   # folder holding bear-backtest/ and the bear-ideas_*.csv files
                                       # (default: the folder that contains this repo)
 """
@@ -97,6 +98,45 @@ def export_m1(trades, out_dir=DATA_DIR):
             open(fn,'w',encoding='utf-8').write(f'(window.BEAR_M1=window.BEAR_M1||{{}})["{key}"]='+json_dump(obj)+';')
             keys.append(key); print(fn,len(ts),'bars',round(os.path.getsize(fn)/1e6,2),'MB')
     open(os.path.join(out_dir,'m1_index.js'),'w',encoding='utf-8').write('window.BEAR_M1_KEYS='+json_dump(sorted(keys))+';')
+
+# ---------- 4-hour and daily candles for the 4h / 1D charts ----------
+# Anchored like the bias panel (and TradingView's CFD charts): 18:00 New York for the indexes, 09:30 for IWM.
+# A candle's key g = (minute + New York offset - anchor) // tf, with the offset taken at 12:00 UTC of the
+# minute's UTC day (it only changes on Sunday mornings, when there is no data). One file per instrument and
+# timeframe: g (delta-encoded) and OHLC, prices scaled like the 5-minute bars. The app joins these with
+# the trade's own 5-minute bars, so the candle that is forming at entry is built only from what came before.
+def export_htf(out_dir=DATA_DIR):
+    os.makedirs(os.path.join(out_dir,'htf'),exist_ok=True)
+    for inst in sorted(set(CHART.values())):
+        anchor=18*60 if 'IDX' in inst else 9*60+30
+        div=100 if inst=='USATECHIDXUSD' else 10
+        for tf in (240,1440):
+            B={}; d=date(2022,1,1); offs={}
+            while d<=date.today():
+                rec=day_raw(inst,d)
+                if rec:
+                    base=int(datetime(d.year,d.month,d.day,tzinfo=UTC).timestamp())//60
+                    if d not in offs: offs[d]=int(datetime(d.year,d.month,d.day,12,tzinfo=UTC).astimezone(NY).utcoffset().total_seconds()//60)
+                    for tt,o,c,l,h,v in rec:
+                        if v<=0: continue
+                        g=(base+tt//60+offs[d]-anchor)//tf
+                        x=B.get(g)
+                        if x is None: B[g]=[o,h,l,c]
+                        else:
+                            if h>x[1]: x[1]=h
+                            if l<x[2]: x[2]=l
+                            x[3]=c
+                d+=timedelta(days=1)
+            ks=sorted(B)
+            obj={'tf':tf,'anchor':anchor,'scale':1000//div,'g':[ks[0]]+[b-a for a,b in zip(ks,ks[1:])] if ks else [],
+                 'o':[B[k][0]//div for k in ks],'h':[B[k][1]//div for k in ks],'l':[B[k][2]//div for k in ks],'c':[B[k][3]//div for k in ks]}
+            key=f'{LABEL[inst]}_{tf}'; fn=os.path.join(out_dir,'htf',f'{key}.js')
+            open(fn,'w',encoding='utf-8').write(f'(window.BEAR_HTF=window.BEAR_HTF||{{}})["{key}"]='+json_dump(obj)+';')
+            print(fn,len(ks),'candles',round(os.path.getsize(fn)/1e6,2),'MB')
+
+if '--htf-only' in sys.argv:
+    export_htf()
+    sys.exit(0)
 
 if '--m1-only' in sys.argv:
     export_m1(read_trade_index())
@@ -257,5 +297,6 @@ for inst,days in need.items():
         print(fn,len(ks),round(os.path.getsize(fn)/1e6,2),'MB')
 print('missing weekdays',dict(missing))
 
-# full run: finish with the 1-minute export
+# full run: finish with the 4h/daily candles and the 1-minute export
+export_htf()
 export_m1(out)

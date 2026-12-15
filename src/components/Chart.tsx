@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { EtfSeries, Series, Stage, Trade, UserExit } from '../types';
+import type { EtfSeries, HtfFile, Series, Stage, Trade, UserExit } from '../types';
 import type { Divergence } from '../lib/divergence';
-import { aggBars, bands, niceStep, rsi, trama, vwapOnChart } from '../lib/indicators';
+import { aggBars, bands, htfBars, niceStep, rsi, trama, vwapOnChart } from '../lib/indicators';
 import { fmtET, fmtMD } from '../lib/format';
 import { exitMinute } from '../lib/messages';
 import { maxStep } from '../lib/trade';
@@ -16,7 +16,10 @@ interface Props {
   showTrama?: boolean; // TRAMA 34 overlay
   showVwap?: boolean; etf?: EtfSeries | null; // session VWAP from the ETF's bars
   noHold?: boolean; // flashcards: you didn't play it out, so no "you held" band
+  htf?: HtfFile | null; // stored 4h / daily candles, for tf 240 and 1440
 }
+/** Timeframe as the buttons name it. */
+export const tfName = (tf: number) => (tf === 240 ? '4h' : tf === 1440 ? '1D' : tf + ' min');
 interface Geo { i0: number; bw: number; padL: number; nb: number; maxPan: number; slots: number }
 /** Review-only view: `pan` bars scrolled back from the default right edge, `zoom` > 1 shows fewer bars. */
 export interface View { pan: number; zoom: number }
@@ -123,11 +126,11 @@ export function Chart(props: Props) {
   );
 }
 
-function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, stage, userExit, swing, divs, showTrama, showVwap, etf, noHold }: Props, hover: number | null, view: View = NO_VIEW): Geo | null {
+function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, stage, userExit, swing, divs, showTrama, showVwap, etf, noHold, htf }: Props, hover: number | null, view: View = NO_VIEW): Geo | null {
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W * dpr; cv.height = H * dpr;
   const x = cv.getContext('2d')!; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-  if (!cur || !series || !series.t.length) {
+  if (!cur || !series || !series.t.length || (tf >= 240 && !htf)) {
     const msg = message || (cur ? (series ? 'No chart data for this day.' : 'Loading chart…') : '');
     x.fillStyle = '#7D878C'; x.font = "15px 'IBM Plex Sans Condensed', system-ui"; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(msg, W / 2, H / 2);
@@ -139,7 +142,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
     return null;
   }
   const entrySec = cur.t, cursor = entrySec + step * 60;
-  const B = aggBars(series, cursor, tf), nb = B.t.length; if (!nb) return null;
+  const B = tf >= 240 ? htfBars(htf as HtfFile, series, cursor) : aggBars(series, cursor, tf), nb = B.t.length; if (!nb) return null;
   const closeSec = entrySec + cur.path[cur.path.length - 1][0] * 60;
   const barSec = tf * 60, wide = W >= 700 && tf !== 1; // 1-minute view always slides with the replay
   const padL = 8, padR = wide ? 62 : 52, top = 8, hP = Math.round((H - 40) * 0.68), hR = H - 40 - hP - 14, yR0 = top + hP + 14;
@@ -147,7 +150,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
   for (let i = 0; i < nb; i++) if (B.t[i] + barSec <= entrySec) ie = i;
   let i0: number, slots: number;
   if (wide) { // whole session: history on the left, empty space for the rest of the day
-    i0 = Math.max(0, ie - (tf === 5 ? 150 : 110));
+    i0 = Math.max(0, ie - (tf === 5 || tf === 240 ? 150 : 110));
     // future space: the rest of the day at review; while playing, one hour past the replay cursor
     const restOfDay = Math.ceil((closeSec - (B.t[ie] + barSec)) / barSec) + 2;
     const ahead = Math.ceil((step * 60 + 3600) / barSec) + 2;
@@ -178,10 +181,14 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
   let lastDay = '', lastDayX = -Infinity;
   const everyN = Math.max(1, Math.round(70 / bw));
   // while playing on a wide screen, say what time the right edge is (the window grows as you step)
-  const edgeLabel = wide && stage !== 'done';
+  const edgeLabel = wide && stage !== 'done' && tf < 240; // a time of day means nothing on 4h / daily candles
   for (let i = i0; i < i0 + slots; i++) {
     if (i >= nb && !wide) break;
     const ts = i < nb ? B.t[i] : B.t[nb - 1] + (i - nb + 1) * barSec, dte = new Date(ts * 1000), dayS = fmtMD.format(dte);
+    if (tf >= 1440) { // daily: a date every few candles, no day separators
+      if ((i - i0) % everyN === 0 && i < nb && xi(i) > 22 && xi(i) < W - padR - (edgeLabel ? 70 : 16)) { x.fillStyle = '#7D878C'; x.textAlign = 'center'; x.fillText(fmtMD.format(new Date((ts + 6 * 3600) * 1000)), xi(i), H - 18); x.textAlign = 'left'; } // a candle from 18:00 is the next day's session
+      continue;
+    }
     if (dayS !== lastDay && i < nb) {
       if (lastDay || i > i0) { x.strokeStyle = '#2E3437'; x.setLineDash([2, 4]); x.beginPath(); x.moveTo(xi(i) - bw / 2, top); x.lineTo(xi(i) - bw / 2, H - 22); x.stroke(); x.setLineDash([]); }
       if (xi(i) - lastDayX > 60) { x.fillStyle = '#9AA4A9'; x.fillText(dayS, xi(i) - bw / 2 + 4, H - 6); lastDayX = xi(i); } lastDay = dayS; // skip a date that would print over the previous one
@@ -211,7 +218,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
     if (up && cw >= 4) x.strokeRect(Math.round(cx) + 0.5, Math.round(y1) + 0.5, Math.round(cw) - 1, Math.max(1, Math.round(ch) - 1));
     else x.fillRect(cx, y1, cw, ch);
   }
-  if (showVwap && etf) { // breaks between sessions (no line overnight)
+  if (showVwap && etf && tf < 240) { // breaks between sessions (no line overnight); none on 4h / daily
     const V = vwapOnChart(B, etf, tf);
     x.strokeStyle = '#7FD4C1'; x.lineWidth = 1.4; x.beginPath(); let st = false;
     for (let j = i0; j < nbv; j++) { const v = V[j]; if (v == null) { st = false; continue; } if (!st) { x.moveTo(xi(j), yp(v)); st = true; } else x.lineTo(xi(j), yp(v)); }
@@ -257,7 +264,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
     const et = stage === 'guess' ? 'RSI Trader enters here' : 'Entry';
     const ew = x.measureText(et).width, ex = Math.min(xe + 5, W - padR - ew - 4);
     // drop a line when it would run into the instrument label in the top-left corner (entry near the left edge)
-    const iw = x.measureText(cur.ci + ' · ' + tf + ' min').width, hitsCi = ex < padL + 6 + iw + 8 && ex + ew > padL + 6;
+    const iw = x.measureText(cur.ci + ' · ' + tfName(tf)).width, hitsCi = ex < padL + 6 + iw + 8 && ex + ew > padL + 6;
     x.fillStyle = '#F0A830'; x.fillText(et, ex, hitsCi ? top + 22 : top + 8);
   }
   // the amber last-price tag only when the newest bar is on screen (scrolled back, it would read as the current price)
@@ -302,7 +309,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
   x.fillStyle = '#7D878C';
   x.fillText('RSI ' + (R[nbv - 1] == null ? '' : (R[nbv - 1] as number).toFixed(1)) + '   median ' + (bb.mid[nbv - 1] == null ? '' : (bb.mid[nbv - 1] as number).toFixed(1)), padL + 6, yR0 + 10);
   { // instrument label on a dark backing, so the swing-stop line or overlays pass behind it
-    const ci = cur.ci + ' · ' + tf + ' min', cw = x.measureText(ci).width;
+    const ci = cur.ci + ' · ' + tfName(tf), cw = x.measureText(ci).width;
     x.fillStyle = 'rgba(14,17,18,.88)'; x.fillRect(padL + 2, top + 1, cw + 8, 14);
     x.fillStyle = '#7D878C'; x.fillText(ci, padL + 6, top + 8);
   }

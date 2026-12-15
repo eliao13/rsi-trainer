@@ -1,4 +1,4 @@
-import type { EtfFile, EtfSeries, Series, Trade, TradeIndex } from '../types';
+import type { EtfFile, EtfSeries, HtfFile, Series, Trade, TradeIndex } from '../types';
 
 // The data files are plain scripts that assign window globals, so they load without a bundler step.
 const loading: Record<string, Promise<void>> = {};
@@ -38,6 +38,20 @@ async function loadBars(ci: string, month: string) {
   const key = ci + '_' + month;
   if (!window.BEAR_BARS?.[key]) await loadScript('data/bars/' + key + '.js').catch(() => undefined);
   return window.BEAR_BARS?.[key] || null;
+}
+
+/** 4-hour (240) or daily (1440) candles for a chart instrument, all years in one small file. */
+const htfCache: Record<string, HtfFile | null> = {};
+export async function loadHtf(ci: string, tf: number): Promise<HtfFile | null> {
+  const key = ci + '_' + tf;
+  if (key in htfCache) return htfCache[key];
+  if (!window.BEAR_HTF?.[key]) await loadScript('data/htf/' + key + '.js').catch(() => undefined);
+  const p = window.BEAR_HTF?.[key];
+  if (!p) return null; // not cached, so a later try can still succeed
+  const g: number[] = []; let k = 0;
+  for (const d of p.g) { k += d; g.push(k); }
+  const sc = p.scale;
+  return (htfCache[key] = { tf: p.tf, anchor: p.anchor, g, o: p.o.map((v) => v / sc), h: p.h.map((v) => v / sc), l: p.l.map((v) => v / sc), c: p.c.map((v) => v / sc) });
 }
 
 /** UTC months ("YYYY-MM") of the bars a trade needs: about nine days before entry through the next day. */

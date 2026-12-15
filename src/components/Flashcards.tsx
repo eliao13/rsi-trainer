@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EtfSeries, Filters, RsiState, SavedState, Series, Side, Size, Trade, TradeIndex } from '../types';
-import { loadEtf, loadSeries, loadTrade } from '../lib/data';
+import type { EtfSeries, Filters, HtfFile, RsiState, SavedState, Series, Side, Size, Trade, TradeIndex } from '../types';
+import { loadEtf, loadHtf, loadSeries, loadTrade } from '../lib/data';
 import { FLASH_LEN, cardOk, deckTotals, pickCard, recordCard, streak, type Card } from '../lib/flash';
 import { bandStateAt, rsiAt, tramaSideAt } from '../lib/indicators';
 import { lessonLines, maxStep, pctAt, sideName, sizeable, type FadeStat } from '../lib/trade';
@@ -30,6 +30,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
   const [size, setSize] = useState<Size | null>(null);
   const [needSize, setNeedSize] = useState(false);
   const [tf, setTf] = useState(5);
+  const [htf, setHtf] = useState<HtfFile | null>(null);
   const [started, setStarted] = useState(Date.now());
   const [empty, setEmpty] = useState(false);
   const used = useRef(new Set<number>());
@@ -85,6 +86,15 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
   };
   useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
 
+  const ci = face?.ti.ci;
+  useEffect(() => {
+    setHtf(null);
+    if (tf < 240 || !ci) return;
+    let live = true;
+    loadHtf(ci, tf).then((f) => live && setHtf(f));
+    return () => { live = false; };
+  }, [tf, ci]);
+
   const trade = face?.trade, series = face?.series || null;
   const r15 = useMemo(() => (trade && series ? rsiAt(series, trade.t, 15) : null), [trade, series]);
   const lessons = useMemo(() => {
@@ -122,9 +132,9 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
         <div className="fc-body">
           <section className="fc-chart">
             <div id="head">{t ? <><span className="big">{t.tk}</span><span>{fmtDay.format(new Date(t.t * 1000))} · {t.hm} ET</span></> : <span className="dim">Dealing…</span>}</div>
-            <div className="tf"><span className="tflbl">Chart:</span><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button>
-              <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => onTrama(!showTrama)}>━ TRAMA 34</button>{face?.etf && <button className="vw" aria-pressed={showVwap} onClick={() => onVwap(!showVwap)}>━ VWAP</button>}</span></div>
-            <Chart trade={trade || null} series={series} tf={tf} step={answer && trade ? maxStep(trade) : 0} stage={answer ? 'done' : 'guess'} userExit={null}
+            <div className="tf"><span className="tflbl">Chart:</span><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)}>4h</button><button className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)}>1D</button>
+              <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => onTrama(!showTrama)}>━ TRAMA 34</button>{face?.etf && tf < 240 && <button className="vw" aria-pressed={showVwap} onClick={() => onVwap(!showVwap)}>━ VWAP</button>}</span></div>
+            <Chart htf={htf} trade={trade || null} series={series} tf={tf} step={answer && trade ? maxStep(trade) : 0} stage={answer ? 'done' : 'guess'} userExit={null}
               showTrama={showTrama} showVwap={showVwap} etf={face?.etf || null} noHold message={!trade || !series ? 'Loading the chart…' : undefined} />
           </section>
           <aside className="fc-side">

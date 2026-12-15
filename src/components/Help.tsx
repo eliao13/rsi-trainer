@@ -34,7 +34,7 @@ export function Help({ onClose }: { onClose: () => void }) {
             <li>
               <h3>2 · Read it his way</h3>
               <ul>
-                <li><b>Bias from the 4h:</b> RSI above its median, look for calls; below, puts. The "RSI at entry" panel shows each timeframe.</li>
+                <li><b>Bias from the 4h:</b> RSI above its median, look for calls; below, puts. The "RSI at entry" panel shows each timeframe, and the <b>4h</b> and <b>1D</b> buttons show those charts (candles from 18:00 New York, as on TradingView; the last one is still forming at entry).</li>
                 <li><b>The RSI bands</b> (Bollinger Bands on the RSI): <i>expanding</i> = room to move, the trend is strong; <i>flat</i> = that side is running out; <i>curling in</i> = a move is building.</li>
                 <li><b>Divergence:</b> price makes a lower low while RSI makes a higher low (bullish), or the mirror (bearish). Possible ones are drawn after you answer.</li>
                 <li><b>TRAMA</b> (purple) is his trend line: calls above it, puts below. <b>VWAP</b> (teal) is a level he trims at. Turn either off next to the timeframe buttons.</li>

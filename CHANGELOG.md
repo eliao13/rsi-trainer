@@ -2,6 +2,10 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.18.0
+- 4h and daily charts (the 4h and 1D buttons, in the game and in Flashcards): candles from 18:00 New York like TradingView's CFD charts (09:30 for IWM), with TRAMA 34 and the RSI bands, about 25 trading days of 4h and 5 months of daily. Up to entry, the last candle is still forming, built only from what had printed; after you answer they run to the close
+- Matches the "RSI at entry" panel: completed candles are identical; the forming candle can differ slightly because the chart uses whole 5-minute bars
+
 ## 2.17.0
 - Flashcards (the F key, or Flashcards / Cards in the header): 20 quick calls on RSI Trader's entries with no replay. The front shows the 5m chart at his entry (TRAMA, VWAP, 15 min view) and the 4h and daily bias; flip to see what he took, his first trim, the best and the close, and his reasons
 - Cards use your Ticker, Setup, Entry time and Year filters, put trades you haven't played first, and mix in due mistakes-pile trades. Misses go on the same pile; right answers move pile trades toward clearing
