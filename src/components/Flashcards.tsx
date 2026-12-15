@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { EtfSeries, Filters, HtfFile, RsiState, SavedState, Series, Side, Size, Trade, TradeIndex } from '../types';
-import { loadEtf, loadHtf, loadSeries, loadTrade } from '../lib/data';
+import type { EtfSeries, Filters, RsiState, SavedState, Series, Side, Size, Trade, TradeIndex } from '../types';
+import { loadEtf, loadSeries, loadTrade } from '../lib/data';
 import { FLASH_LEN, cardOk, deckTotals, pickCard, recordCard, streak, type Card } from '../lib/flash';
 import { bandStateAt, rsiAt, tramaSideAt } from '../lib/indicators';
 import { lessonLines, maxStep, pctAt, sideName, sizeable, type FadeStat } from '../lib/trade';
 import { fmtDay, pct, tone } from '../lib/format';
 import { Chart } from './Chart';
+import { ChartGrid, LayoutSwitch, splitPanes, useHtf, useLayout } from './ChartGrid';
 
 interface Props {
   trades: TradeIndex[]; saved: SavedState; update: (fn: (s: SavedState) => SavedState) => void; filters: Filters; fade?: FadeStat;
@@ -30,7 +31,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
   const [size, setSize] = useState<Size | null>(null);
   const [needSize, setNeedSize] = useState(false);
   const [tf, setTf] = useState(5);
-  const [htf, setHtf] = useState<HtfFile | null>(null);
+  const [layout, setLayout, phone] = useLayout('rsiFlashLayout');
   const [started, setStarted] = useState(Date.now());
   const [empty, setEmpty] = useState(false);
   const used = useRef(new Set<number>());
@@ -39,7 +40,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
 
   const show = useCallback((ti: TradeIndex) => {
     used.current.add(ti.id);
-    setFace({ ti, trade: null, series: null, etf: null }); setAnswer(null); setSize(null); setNeedSize(false);
+    setFace({ ti, trade: null, series: null, etf: null }); setAnswer(null); setSize(null); setNeedSize(false); setPend(null);
     loadTrade(ti).then((trade) => setFace((f) => (f && f.ti.id === ti.id ? { ...f, trade } : f)));
     loadSeries(ti).then((series) => setFace((f) => (f && f.ti.id === ti.id ? { ...f, series } : f)));
     loadEtf(ti).then((etf) => setFace((f) => (f && f.ti.id === ti.id ? { ...f, etf } : f))).catch(() => {});
@@ -58,16 +59,19 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
   }, [answer, trades, filters]);
 
   const t = face?.ti;
-  const call = (g: Side) => {
+  const [pend, setPend] = useState<Side | null>(null); // side picked before a size: answered once the size comes
+  const call = (g: Side, sz: Size | null = size) => {
     if (!t || answer) return;
-    if (sizeable(t) && !size) { setNeedSize(true); return; }
+    if (sizeable(t) && !sz) { setPend(g); setNeedSize(true); return; }
+    setPend(null); setNeedSize(false);
+    const size = sz;
     const now = Date.now();
     const res = recordCard(savedRef.current, t, g, sizeable(t) ? size : null, now);
     update(() => res.saved);
     setAnswer({ g, size, card: res.card });
     setCards((c) => [...c, res.card]);
   };
-  const pick = (s: Size) => { if (!answer && t && sizeable(t)) { setSize(s); setNeedSize(false); } };
+  const pick = (s: Size) => { if (!answer && t && sizeable(t)) { setSize(s); setNeedSize(false); if (pend) call(pend, s); } };
   const next = () => { if (!answer) return; if (cards.length >= FLASH_LEN) { setFace(null); return; } deal(); };
   const skip = () => { if (!answer && face) deal(); };
   const again = () => { setCards([]); used.current = new Set(); setStarted(Date.now()); setEmpty(false); deal(); };
@@ -86,14 +90,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
   };
   useEffect(() => { const h = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
 
-  const ci = face?.ti.ci;
-  useEffect(() => {
-    setHtf(null);
-    if (tf < 240 || !ci) return;
-    let live = true;
-    loadHtf(ci, tf).then((f) => live && setHtf(f));
-    return () => { live = false; };
-  }, [tf, ci]);
+  const htf = useHtf(face?.ti.ci, layout === 1 ? [tf] : splitPanes(layout, 5).flat());
 
   const trade = face?.trade, series = face?.series || null;
   const r15 = useMemo(() => (trade && series ? rsiAt(series, trade.t, 15) : null), [trade, series]);
@@ -132,10 +129,14 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
         <div className="fc-body">
           <section className="fc-chart">
             <div id="head">{t ? <><span className="big">{t.tk}</span><span>{fmtDay.format(new Date(t.t * 1000))} · {t.hm} ET</span></> : <span className="dim">Dealing…</span>}</div>
-            <div className="tf"><span className="tflbl">Chart:</span><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)}>4h</button><button className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)}>1D</button>
-              <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => onTrama(!showTrama)}>━ TRAMA 34</button>{face?.etf && tf < 240 && <button className="vw" aria-pressed={showVwap} onClick={() => onVwap(!showVwap)}>━ VWAP</button>}</span></div>
-            <Chart htf={htf} trade={trade || null} series={series} tf={tf} step={answer && trade ? maxStep(trade) : 0} stage={answer ? 'done' : 'guess'} userExit={null}
-              showTrama={showTrama} showVwap={showVwap} etf={face?.etf || null} noHold message={!trade || !series ? 'Loading the chart…' : undefined} />
+            <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span><button className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)}>1D</button><button className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)}>4h</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button></>}
+              {!phone && <LayoutSwitch layout={layout} onLayout={setLayout} />}
+              <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => onTrama(!showTrama)}>━ TRAMA 34</button>{face?.etf && (layout !== 1 || tf < 240) && <button className="vw" aria-pressed={showVwap} onClick={() => onVwap(!showVwap)}>━ VWAP</button>}</span></div>
+            {layout !== 1
+              ? <ChartGrid layout={layout} main={5} htf={htf} trade={trade || null} seriesFor={() => series} etfFor={() => face?.etf || null} step={answer && trade ? maxStep(trade) : 0} stage={answer ? 'done' : 'guess'} userExit={null}
+                  showTrama={showTrama} showVwap={showVwap} noHold message={!trade || !series ? 'Loading the chart…' : undefined} />
+              : <Chart htf={htf[tf] || null} trade={trade || null} series={series} tf={tf} step={answer && trade ? maxStep(trade) : 0} stage={answer ? 'done' : 'guess'} userExit={null}
+                  showTrama={showTrama} showVwap={showVwap} etf={face?.etf || null} noHold message={!trade || !series ? 'Loading the chart…' : undefined} />}
           </section>
           <aside className="fc-side">
             {t && <div className="fc-biases"><Bias name="4-hour" b={t.b4} /><Bias name="Daily" b={t.bd} /></div>}
@@ -145,11 +146,11 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
                 {t && sizeable(t) && <div className={'fc-row' + (needSize ? ' flash-need' : '')}>
                   <button aria-pressed={size === 'Daytrade'} onClick={() => pick('Daytrade')}>Daytrade<kbd>D</kbd></button>
                   <button aria-pressed={size === 'Lotto'} onClick={() => pick('Lotto')}>Lotto<kbd>L</kbd></button></div>}
-                {needSize && <div className="small warn">Pick a size first: he labelled this one.</div>}
+                {needSize && <div className="small warn">{pend === 'C' ? 'Calls' : 'Puts'}: now pick Daytrade or Lotto, he labelled this one.</div>}
                 {t && !sizeable(t) && <div className="small">He called this one "{t.setup}", so only the side counts.</div>}
                 <div className="fc-row">
-                  <button className="calls" disabled={!t} onClick={() => call('C')}>Calls<kbd>C</kbd></button>
-                  <button className="puts" disabled={!t} onClick={() => call('P')}>Puts<kbd>P</kbd></button>
+                  <button className="calls" disabled={!t} aria-pressed={pend === 'C'} onClick={() => call('C')}>Calls<kbd>C</kbd></button>
+                  <button className="puts" disabled={!t} aria-pressed={pend === 'P'} onClick={() => call('P')}>Puts<kbd>P</kbd></button>
                   <button disabled={!t} onClick={skip} title="Deal a different card; not scored">Skip<kbd>K</kbd></button>
                 </div>
               </div>

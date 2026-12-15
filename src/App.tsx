@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Answer, EtfSeries, ExitPlan, Filters, HtfFile, Series, Side, Size, Stage, Trade, TradeIndex, UserExit } from './types';
-import { loadEtf, loadEtfM1, loadHtf, loadM1, loadM1Keys, loadSeries, loadTrade, loadTrades, m1Key } from './lib/data';
+import type { Answer, EtfSeries, ExitPlan, Filters, Series, Side, Size, Stage, Trade, TradeIndex, UserExit } from './types';
+import { loadEtf, loadEtfM1, loadM1, loadM1Keys, loadSeries, loadTrade, loadTrades, m1Key } from './lib/data';
 import { useSaved } from './lib/storage';
 import { SESSION_LEN } from './lib/session';
 import { SessionBar, SessionSummary } from './components/Session';
@@ -15,6 +15,7 @@ import { countCharts, importCharts } from './lib/charts';
 import { fmtDay } from './lib/format';
 import { Header } from './components/Header';
 import { Chart } from './components/Chart';
+import { ChartGrid, LayoutSwitch, splitPanes, useHtf, useLayout } from './components/ChartGrid';
 import { BiasPanel } from './components/BiasPanel';
 import { ActionBar } from './components/ActionBar';
 import { TradePanel } from './components/TradePanel';
@@ -53,9 +54,10 @@ export function App() {
   const [m1Avail, setM1Avail] = useState(false);
   const [etf5, setEtf5] = useState<EtfSeries | null>(null); // ETF bars for VWAP
   const [etf1, setEtf1] = useState<EtfSeries | null>(null);
-  const [htf, setHtf] = useState<HtfFile | null>(null); // 4h / daily candles for the shown timeframe
   const [poolSize, setPoolSize] = useState(0);
   const [flashSize, setFlashSize] = useState(false);
+  const pendSide = useRef<Side | null>(null); // side picked before a size: answered once the size comes
+  const [pendShown, setPendShown] = useState<Side | null>(null);
   const [sessionLosses, setSessionLosses] = useState(0);
   const [overlay, setOverlay] = useState<'history' | 'charts' | 'session' | 'help' | 'flash' | null>(null);
   // first visit: open "How to play" once (remembered per browser)
@@ -101,28 +103,26 @@ export function App() {
     return () => { live = false; };
   }, [tradeOnScreen]);
   // 1-minute bars: fetched only when that view is chosen; fall back to 5 min where there are none.
+  // Split view: the 5-minute pane switches to 1 minute while the trade plays out, where there are 1-minute bars.
+  const [layout, setLayout, phone] = useLayout('rsiLayout');
+  const splitMain = layout !== 1 && round?.stage === 'replay' && m1Avail ? 1 : 5;
+  const wantM1 = layout === 1 ? tf === 1 : splitMain === 1;
   useEffect(() => {
-    if (tf !== 1 || !tradeOnScreen) return;
-    if (!m1Avail) { setTf(5); return; }
+    if (!wantM1 || !tradeOnScreen) return;
+    if (!m1Avail) { if (tf === 1) setTf(5); return; }
     let live = true;
-    loadM1(tradeOnScreen).then((s) => { if (!live) return; if (s) setM1(s); else { setM1Avail(false); setTf(5); } });
+    loadM1(tradeOnScreen).then((s) => { if (!live) return; if (s) setM1(s); else { setM1Avail(false); if (tf === 1) setTf(5); } });
     loadEtfM1(tradeOnScreen).then((e) => live && setEtf1(e));
     return () => { live = false; };
-  }, [tf, tradeOnScreen, m1Avail]);
+  }, [wantM1, tradeOnScreen, m1Avail]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 4h / daily candles: one small file per instrument and timeframe, loaded when that view is chosen.
-  useEffect(() => {
-    setHtf(null);
-    if (tf < 240 || !tradeOnScreen) return;
-    let live = true;
-    loadHtf(tradeOnScreen.ci, tf).then((f) => live && setHtf(f));
-    return () => { live = false; };
-  }, [tf, tradeOnScreen]);
+  // 4h / daily candles: one small file per instrument and timeframe, loaded when a chart shows them.
+  const htf = useHtf(tradeOnScreen?.ci, layout === 1 ? [tf] : splitPanes(layout, splitMain).flat());
 
   // Starting a round loads the trade's option prices and messages first (one month file, cached).
   const wanted = useRef<number | null>(null);
   const start = useCallback((ti: TradeIndex, extra?: (t: Trade) => Partial<Round>) => {
-    wanted.current = ti.id; setPending(ti); setR(null); setSeries(null); setFlashSize(false); window.scrollTo(0, 0);
+    wanted.current = ti.id; setPending(ti); setR(null); setSeries(null); setFlashSize(false); pendSide.current = null; setPendShown(null); window.scrollTo(0, 0);
     loadTrade(ti).then((t) => {
       if (wanted.current !== ti.id) return;
       setPending(null);
@@ -168,12 +168,17 @@ export function App() {
   const endSession = () => updateSaved((s) => ({ ...s, session: undefined }));
   const patchAnswer = useCallback((id: number, patch: Partial<Answer>) => updateSaved((s) => ({ ...s, a: { ...s.a, [id]: { ...s.a[id], ...patch } as Answer } })), [updateSaved]);
 
-  const pickSize = (size: Size) => { const r = roundRef.current; if (r && r.stage === 'guess' && sizeable(r.trade)) { setR({ ...r, size }); setFlashSize(false); } };
+  const pickSize = (size: Size) => {
+    const r = roundRef.current; if (!r || r.stage !== 'guess' || !sizeable(r.trade)) return;
+    setR({ ...r, size }); setFlashSize(false);
+    if (pendSide.current) answer(pendSide.current);
+  };
 
   const answer = (g: Side) => {
     const r = roundRef.current; if (!r || r.stage !== 'guess') return;
     const t = r.trade;
-    if (sizeable(t) && !r.size) { setFlashSize(true); return; } // stays until a size is picked
+    if (sizeable(t) && !r.size) { pendSide.current = g; setPendShown(g); setFlashSize(true); return; } // answered once a size is picked
+    pendSide.current = null; setPendShown(null);
     const prevNote = saved.a[t.id]?.note || '', now = Date.now();
     const wrong = g !== t.r || (sizeable(t) && r.size !== t.setup);
     const res = applyAnswer(saved.pile || seedPile(saved.a), t.id, wrong, now);
@@ -277,11 +282,15 @@ export function App() {
             {headTrade ? <>{round?.fromPile && !round.review && <span className="pill pile-pill" title="A trade you got wrong before, back for another try">From your mistakes pile</span>}<span className="big">{headTrade.tk}</span><span>{fmtDay.format(new Date(headTrade.t * 1000))} · {headTrade.hm} ET</span>{!round?.review && <span className="dim hidemob">{poolSize} trades in this set</span>}</>
               : !trades && <span className="dim">Loading RSI Trader's trades…</span>}
           </div>
-          <div className="tf"><span className="tflbl">Chart:</span> {m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits">1 min</button>}<button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button id="tf240" className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)} title="4-hour candles from 18:00 New York, as on TradingView">4h</button><button id="tf1440" className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)} title="Daily candles, 18:00 to 18:00 New York">1D</button>
+          <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span> <button id="tf1440" className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)} title="Daily candles, 18:00 to 18:00 New York">1D</button><button id="tf240" className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)} title="4-hour candles from 18:00 New York, as on TradingView">4h</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button>{m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits">1 min</button>}</>}
+            {!phone && <LayoutSwitch layout={layout} onLayout={setLayout} />}
             <span className="tfnote">RSI 14 with Bollinger Bands on the RSI (34-bar median, 2σ). Tap or hover the chart to read a candle.</span>
-            <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => setShowTrama(!showTrama)} title="Show or hide TRAMA (length 34)">━ TRAMA 34</button>{(tf === 1 ? etf1 : etf5) && tf < 240 && <button className="vw" aria-pressed={showVwap} onClick={() => setShowVwap(!showVwap)} title={"Session VWAP from 09:30, from " + t?.tk + " bars with full-market volume"}>━ VWAP</button>}</span></div>
-          <Chart htf={htf} showTrama={showTrama} showVwap={showVwap} etf={tf === 1 ? etf1 : etf5} trade={t || null} message={loadingMsg} series={tf === 1 ? m1 : series} step={round?.step || 0} tf={tf} stage={round?.stage || 'guess'} userExit={round?.userExit || null}
-            swing={facts.swing} divs={tf === 5 ? facts.div5 : tf === 15 ? facts.div15 : undefined} />
+            <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => setShowTrama(!showTrama)} title="Show or hide TRAMA (length 34)">━ TRAMA 34</button>{(layout !== 1 ? etf5 : tf === 1 ? etf1 : etf5) && (layout !== 1 || tf < 240) && <button className="vw" aria-pressed={showVwap} onClick={() => setShowVwap(!showVwap)} title={"Session VWAP from 09:30, from " + t?.tk + " bars with full-market volume"}>━ VWAP</button>}</span></div>
+          {layout !== 1 ? <ChartGrid layout={layout} main={splitMain} htf={htf} showTrama={showTrama} showVwap={showVwap} trade={t || null} message={loadingMsg}
+            seriesFor={(f) => (f === 1 ? m1 : series)} etfFor={(f) => (f === 1 ? etf1 : etf5)} divsFor={(f) => (f === 5 ? facts.div5 : f === 15 ? facts.div15 : undefined)}
+            step={round?.step || 0} stage={round?.stage || 'guess'} userExit={round?.userExit || null} swing={facts.swing} />
+          : <Chart htf={htf[tf] || null} showTrama={showTrama} showVwap={showVwap} etf={tf === 1 ? etf1 : etf5} trade={t || null} message={loadingMsg} series={tf === 1 ? m1 : series} step={round?.step || 0} tf={tf} stage={round?.stage || 'guess'} userExit={round?.userExit || null}
+            swing={facts.swing} divs={tf === 5 ? facts.div5 : tf === 15 ? facts.div15 : undefined} />}
         </section>
         {round && t && round.stage === 'done' && (<Results trade={t} facts={facts} fade={fade} guess={round.guess} size={round.size} userExit={round.userExit} answer={saved.a[t.id]} review={round.review} r15={r15}
                 sessionLosses={sessionLosses} chartsVersion={chartsVersion} onNote={(note) => saved.a[t.id] && patchAnswer(t.id, { note })} onLoadCharts={() => setOverlay('charts')} onChartSaved={() => countCharts().then(setChartCount)} />)}
@@ -290,7 +299,7 @@ export function App() {
           {round && t ? (
             <>
               <ActionBar pile={round.review ? undefined : round.pile} pileN={round.pileN} trade={t} stage={round.stage} step={round.step} guess={round.guess} size={round.size} userExit={round.userExit} review={round.review}
-                flashSize={flashSize} plan={plan} tf={tf} onPlan={setPlan} onSize={pickSize} onAnswer={answer} onSkip={skip} onAdvance={advance} onSell={sell} onNext={goNext} />
+                flashSize={flashSize} pendSide={pendShown} plan={plan} tf={tf} onPlan={setPlan} onSize={pickSize} onAnswer={answer} onSkip={skip} onAdvance={advance} onSell={sell} onNext={goNext} />
               {round.stage !== 'guess' && <TradePanel key={t.id} trade={t} step={round.step} stage={round.stage} />}
               {round.stage === 'done' && <Journal trade={t} answer={saved.a[t.id]} review={round.review} sessionLosses={sessionLosses} chartsVersion={chartsVersion}
                 onNote={(note) => saved.a[t.id] && patchAnswer(t.id, { note })} onLoadCharts={() => setOverlay('charts')} onChartSaved={() => countCharts().then(setChartCount)} />}

@@ -8,7 +8,7 @@ import { CLEAR_AFTER, type PileStatus } from '../lib/pile';
 interface Props {
   trade: Trade; stage: Stage; step: number; guess: Side | null; size: Size | null; userExit: UserExit | null; review: boolean;
   pile?: PileStatus; pileN?: number;
-  flashSize: boolean; plan: ExitPlan; tf: number; onPlan: (p: ExitPlan) => void;
+  flashSize: boolean; pendSide?: Side | null; plan: ExitPlan; tf: number; onPlan: (p: ExitPlan) => void;
   onSize: (s: Size) => void; onAnswer: (g: Side) => void; onSkip: () => void; onAdvance: (n: number) => void; onSell: () => void; onNext: () => void;
 }
 
@@ -56,7 +56,7 @@ export function ActionBar(p: Props) {
       {sizeable(t) && (
         <div id="sizeRow" className={p.flashSize ? 'needsize' : ''}>
           {p.flashSize
-            ? <div id="sizeHint" className="lbl warn" role="alert">Pick Daytrade or Lotto first, then Calls or Puts.</div>
+            ? <div id="sizeHint" className="lbl warn" role="alert">{p.pendSide === 'P' ? 'Puts' : 'Calls'}: now pick Daytrade or Lotto. He labelled this one.</div>
             : <div className="lbl hide-narrow">How strong is the setup?</div>}
           <div className="row" style={{ marginTop: 4 }}>
             <button className={'seg' + (p.size === 'Daytrade' ? ' on' : '')} id="bDay" onClick={() => p.onSize('Daytrade')} title="All confluences: bias, pattern, 15m divergence, 5m trigger">Daytrade<kbd>D</kbd></button>
@@ -73,8 +73,8 @@ export function ActionBar(p: Props) {
       </div>
       {editPlan && <PlanSelects plan={p.plan} onPlan={p.onPlan} />}
       <div className="row">
-        <button className="calls" id="bCalls" onClick={() => p.onAnswer('C')}>Calls<kbd>C</kbd></button>
-        <button className="puts" id="bPuts" onClick={() => p.onAnswer('P')}>Puts<kbd>P</kbd></button>
+        <button className="calls" id="bCalls" aria-pressed={p.pendSide === 'C'} onClick={() => p.onAnswer('C')}>Calls<kbd>C</kbd></button>
+        <button className="puts" id="bPuts" aria-pressed={p.pendSide === 'P'} onClick={() => p.onAnswer('P')}>Puts<kbd>P</kbd></button>
         <button id="bSkip" onClick={p.onSkip} title="Skip this trade">Skip<kbd>K</kbd></button>
       </div>
     </div></div>

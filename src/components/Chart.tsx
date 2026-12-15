@@ -17,6 +17,8 @@ interface Props {
   showVwap?: boolean; etf?: EtfSeries | null; // session VWAP from the ETF's bars
   noHold?: boolean; // flashcards: you didn't play it out, so no "you held" band
   htf?: HtfFile | null; // stored 4h / daily candles, for tf 240 and 1440
+  fill?: number; // in a split: share of the split's height for this row (1 = the rest of the window)
+  canvasId?: string;
 }
 /** Timeframe as the buttons name it. */
 export const tfName = (tf: number) => (tf === 240 ? '4h' : tf === 1440 ? '1D' : tf + ' min');
@@ -59,8 +61,15 @@ export function Chart(props: Props) {
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
     if (window.innerWidth > 1000) { // desktop: fill the window below the chart's own top (header height varies)
-      const topY = cv.getBoundingClientRect().top + window.scrollY, below = 34; // card padding + page padding
-      const h = Math.max(420, Math.min(1400, Math.round(window.innerHeight - topY - below)));
+      const below = 34; // card padding + page padding
+      let h: number;
+      if (props.fill != null && props.fill < 1) { // top row of a split: a share of the space below the split's top
+        const sp = cv.closest('.split'), topY = (sp || cv).getBoundingClientRect().top + window.scrollY;
+        h = Math.max(180, Math.round((window.innerHeight - topY - below - 10) * props.fill));
+      } else {
+        const topY = cv.getBoundingClientRect().top + window.scrollY;
+        h = Math.max(props.fill != null ? 240 : 420, Math.min(1400, Math.round(window.innerHeight - topY - below)));
+      }
       if (cv.style.height !== h + 'px') cv.style.height = h + 'px';
     } else if (cv.style.height) cv.style.height = ''; // tablets and phones: CSS sizes it to clear the pinned bar
     geo.current = draw(cv, props, hover, canMove ? view : NO_VIEW);
@@ -113,7 +122,7 @@ export function Chart(props: Props) {
   const moved = view.pan !== 0 || view.zoom !== 1;
   return (
     <div className={'chartwrap' + (canMove ? ' movable' : '')}>
-      <canvas id="chart" ref={ref} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      <canvas id={props.canvasId || 'chart'} ref={ref} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onPointerLeave={(e) => { onUp(e); setHover(null); }} onDoubleClick={() => setView(NO_VIEW)} />
       {canMove && <div className="chartnav">
         <span className="legend-held">{!props.noHold && <><i className="you" />you held </>}<i className="him" />he held</span>
@@ -145,7 +154,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
   const B = tf >= 240 ? htfBars(htf as HtfFile, series, cursor) : aggBars(series, cursor, tf), nb = B.t.length; if (!nb) return null;
   const closeSec = entrySec + cur.path[cur.path.length - 1][0] * 60;
   const barSec = tf * 60, wide = W >= 700 && tf !== 1; // 1-minute view always slides with the replay
-  const padL = 8, padR = wide ? 62 : 52, top = 8, hP = Math.round((H - 40) * 0.68), hR = H - 40 - hP - 14, yR0 = top + hP + 14;
+  const padL = 8, padR = wide ? 68 : 66, top = 8, hP = Math.round((H - 40) * 0.68), hR = H - 40 - hP - 14, yR0 = top + hP + 14;
   let ie = 0;
   for (let i = 0; i < nb; i++) if (B.t[i] + barSec <= entrySec) ie = i;
   let i0: number, slots: number;
@@ -172,7 +181,7 @@ function draw(cv: HTMLCanvasElement, { trade: cur, message, series, step, tf, st
   if (showSwing) { lo = Math.min(lo, swing as number); hi = Math.max(hi, swing as number); }
   const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
   const yp = (v: number) => top + ((hi - v) / (hi - lo)) * hP;
-  x.font = "11px 'IBM Plex Mono', ui-monospace, monospace"; x.textBaseline = 'middle';
+  x.font = "12.5px 'IBM Plex Mono', ui-monospace, monospace"; x.textBaseline = 'middle';
   const stepP = niceStep((hi - lo) / (wide ? 6 : 5));
   for (let p = Math.ceil(lo / stepP) * stepP; p < hi; p += stepP) {
     x.strokeStyle = '#1B1F21'; x.beginPath(); x.moveTo(padL, yp(p)); x.lineTo(W - padR, yp(p)); x.stroke();

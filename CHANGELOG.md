@@ -2,6 +2,12 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.19.0
+- Split charts: next to the timeframe buttons, pick 1, 3 or 4 charts. 3 shows 4h and 15m on top with 5m below; 4 shows 1D, 4h, 15m and 5m. In the game the 5m pane switches to 1 minute while you play the trade out. The game and Flashcards remember their own choice; phones always show one chart
+- Timeframe buttons now run from highest to lowest: 1D, 4h, 15 min, 5 min, 1 min
+- Calls/Puts and Daytrade/Lotto can be picked in either order: pick a side first and it's answered as soon as you pick the size
+- Bigger text on the chart labels and in the Flashcards answer panel
+
 ## 2.18.0
 - 4h and daily charts (the 4h and 1D buttons, in the game and in Flashcards): candles from 18:00 New York like TradingView's CFD charts (09:30 for IWM), with TRAMA 34 and the RSI bands, about 25 trading days of 4h and 5 months of daily. Up to entry, the last candle is still forming, built only from what had printed; after you answer they run to the close
 - Matches the "RSI at entry" panel: completed candles are identical; the forming candle can differ slightly because the chart uses whole 5-minute bars
