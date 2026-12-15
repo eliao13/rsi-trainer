@@ -6,11 +6,12 @@ import { bandStateAt, rsiAt, tramaSideAt } from '../lib/indicators';
 import { lessonLines, maxStep, pctAt, sideName, sizeable, type FadeStat } from '../lib/trade';
 import { fmtDay, pct, tone } from '../lib/format';
 import { Chart } from './Chart';
+import { FullButton } from './FullButton';
 import { ChartGrid, LayoutSwitch, splitPanes, useHtf, useLayout } from './ChartGrid';
 
 interface Props {
   trades: TradeIndex[]; saved: SavedState; update: (fn: (s: SavedState) => SavedState) => void; filters: Filters; fade?: FadeStat;
-  showTrama: boolean; showVwap: boolean; onTrama: (on: boolean) => void; onVwap: (on: boolean) => void; onClose: () => void;
+  showTrama: boolean; showVwap: boolean; onTrama: (on: boolean) => void; onVwap: (on: boolean) => void; onClose: () => void; full: boolean; onFull: () => void;
 }
 interface Face { ti: TradeIndex; trade: Trade | null; series: Series | null; etf: EtfSeries | null }
 
@@ -24,7 +25,7 @@ function Bias({ name, b }: { name: string; b: RsiState | null }) {
 }
 
 /** Flashcards: a deck of 20 entries. Make the call, flip, see what he did and why, next. */
-export function Flashcards({ trades, saved, update, filters, fade, showTrama, showVwap, onTrama, onVwap, onClose }: Props) {
+export function Flashcards({ trades, saved, update, filters, fade, showTrama, showVwap, onTrama, onVwap, onClose, full, onFull }: Props) {
   const [cards, setCards] = useState<Card[]>([]);
   const [face, setFace] = useState<Face | null>(null);
   const [answer, setAnswer] = useState<{ g: Side; size: Size | null; card: Card } | null>(null);
@@ -109,6 +110,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
         <span className="fc-count mono">{done ? 'DONE' : <>CARD <b>{Math.min(cards.length + (answer ? 0 : 1), FLASH_LEN)}</b> / {FLASH_LEN}</>}</span>
         <div className="deck fc-deck" aria-hidden="true">{Array.from({ length: FLASH_LEN }, (_, i) => <span key={i} className={'cell ' + (cards[i] ? (cardOk(cards[i]) ? 'ok' : 'miss') : i === cards.length && !answer && !done ? 'cur' : '')} />)}</div>
         {run > 1 && !done && <span className="fc-streak mono">{run} in a row</span>}
+        <FullButton full={full} onToggle={onFull} />
         <button onClick={onClose}>Close<kbd>Esc</kbd></button>
       </div>
 
@@ -129,7 +131,7 @@ export function Flashcards({ trades, saved, update, filters, fade, showTrama, sh
         <div className="fc-body">
           <section className="fc-chart">
             <div id="head">{t ? <><span className="big">{t.tk}</span><span>{fmtDay.format(new Date(t.t * 1000))} · {t.hm} ET</span></> : <span className="dim">Dealing…</span>}</div>
-            <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span><button className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)}>1D</button><button className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)}>4h</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button></>}
+            <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span><button className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)}>1D</button><button className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)}>4h</button><button className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}><span className="long">15 min</span><span className="short">15m</span></button><button className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}><span className="long">5 min</span><span className="short">5m</span></button></>}
               {!phone && <LayoutSwitch layout={layout} onLayout={setLayout} />}
               <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => onTrama(!showTrama)}>━ TRAMA 34</button>{face?.etf && (layout !== 1 || tf < 240) && <button className="vw" aria-pressed={showVwap} onClick={() => onVwap(!showVwap)}>━ VWAP</button>}</span></div>
             {layout !== 1

@@ -15,6 +15,8 @@ import { countCharts, importCharts } from './lib/charts';
 import { fmtDay } from './lib/format';
 import { Header } from './components/Header';
 import { Chart } from './components/Chart';
+import { FullButton } from './components/FullButton';
+import { useFullScreen } from './lib/fullscreen';
 import { ChartGrid, LayoutSwitch, splitPanes, useHtf, useLayout } from './components/ChartGrid';
 import { BiasPanel } from './components/BiasPanel';
 import { ActionBar } from './components/ActionBar';
@@ -105,6 +107,7 @@ export function App() {
   // 1-minute bars: fetched only when that view is chosen; fall back to 5 min where there are none.
   // Split view: the 5-minute pane switches to 1 minute while the trade plays out, where there are 1-minute bars.
   const [layout, setLayout, phone] = useLayout('rsiLayout');
+  const [full, toggleFull, setFull] = useFullScreen();
   const splitMain = layout !== 1 && round?.stage === 'replay' && m1Avail ? 1 : 5;
   const wantM1 = layout === 1 ? tf === 1 : splitMain === 1;
   useEffect(() => {
@@ -241,11 +244,12 @@ export function App() {
   keys.current = (e) => {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (overlay === 'flash') return; // the deck handles its own keys
     const k = e.key.toLowerCase(), r = roundRef.current;
+    if (k === 'z') { toggleFull(); e.preventDefault(); return; }
+    if (overlay === 'flash') return; // the deck handles its own keys
     if (overlay === 'session' && k === 'enter') { startSession(); e.preventDefault(); return; }
     if (e.key === '?') { if (overlay === 'help') closeHelp(); else setOverlay('help'); e.preventDefault(); return; }
-    if (k === 'escape') { if (overlay === 'help') closeHelp(); else setOverlay(null); return; }
+    if (k === 'escape') { if (overlay === 'help') closeHelp(); else if (overlay) setOverlay(null); else if (full) setFull(false); return; }
     if (k === 'f' && !overlay) { setOverlay('flash'); e.preventDefault(); return; }
     if (k === 'h') { setOverlay(overlay === 'history' ? null : 'history'); return; }
     if (overlay || !r) return;
@@ -273,7 +277,7 @@ export function App() {
   const loadingMsg = !trades ? "Loading RSI Trader's trades…" : pending ? 'Loading trade…' : undefined;
   return (
     <>
-      <Header filters={filters} onFilter={setFilters} answers={saved.a} chartCount={chartCount} onHistory={() => setOverlay('history')} onCharts={() => setOverlay('charts')} inSession={!!saved.session} onSession={startSession} onHelp={() => setOverlay('help')} onFlash={() => setOverlay('flash')} />
+      <Header filters={filters} onFilter={setFilters} answers={saved.a} chartCount={chartCount} onHistory={() => setOverlay('history')} onCharts={() => setOverlay('charts')} inSession={!!saved.session} onSession={startSession} onHelp={() => setOverlay('help')} onFlash={() => setOverlay('flash')} full={full} onFull={toggleFull} />
       {saved.session && <SessionBar session={saved.session} onEnd={() => setOverlay('session')} />}
       <main>
         <div className="leftcol">
@@ -281,8 +285,9 @@ export function App() {
           <div id="head">
             {headTrade ? <>{round?.fromPile && !round.review && <span className="pill pile-pill" title="A trade you got wrong before, back for another try">From your mistakes pile</span>}<span className="big">{headTrade.tk}</span><span>{fmtDay.format(new Date(headTrade.t * 1000))} · {headTrade.hm} ET</span>{!round?.review && <span className="dim hidemob">{poolSize} trades in this set</span>}</>
               : !trades && <span className="dim">Loading RSI Trader's trades…</span>}
+            {full && <span className="headfull"><FullButton full onToggle={toggleFull} label /></span>}
           </div>
-          <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span> <button id="tf1440" className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)} title="Daily candles, 18:00 to 18:00 New York">1D</button><button id="tf240" className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)} title="4-hour candles from 18:00 New York, as on TradingView">4h</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}>15 min</button><button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}>5 min</button>{m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits">1 min</button>}</>}
+          <div className="tf">{layout === 1 && <><span className="tflbl">Chart:</span> <button id="tf1440" className={tf === 1440 ? 'on' : ''} onClick={() => setTf(1440)} title="Daily candles, 18:00 to 18:00 New York">1D</button><button id="tf240" className={tf === 240 ? 'on' : ''} onClick={() => setTf(240)} title="4-hour candles from 18:00 New York, as on TradingView">4h</button><button id="tf15" className={tf === 15 ? 'on' : ''} onClick={() => setTf(15)}><span className="long">15 min</span><span className="short">15m</span></button><button id="tf5" className={tf === 5 ? 'on' : ''} onClick={() => setTf(5)}><span className="long">5 min</span><span className="short">5m</span></button>{m1Avail && <button id="tf1" className={tf === 1 ? 'on' : ''} onClick={() => setTf(1)} title="1-minute bars for timing exits"><span className="long">1 min</span><span className="short">1m</span></button>}</>}
             {!phone && <LayoutSwitch layout={layout} onLayout={setLayout} />}
             <span className="tfnote">RSI 14 with Bollinger Bands on the RSI (34-bar median, 2σ). Tap or hover the chart to read a candle.</span>
             <span className="legend"><button className="tr" aria-pressed={showTrama} onClick={() => setShowTrama(!showTrama)} title="Show or hide TRAMA (length 34)">━ TRAMA 34</button>{(layout !== 1 ? etf5 : tf === 1 ? etf1 : etf5) && (layout !== 1 || tf < 240) && <button className="vw" aria-pressed={showVwap} onClick={() => setShowVwap(!showVwap)} title={"Session VWAP from 09:30, from " + t?.tk + " bars with full-market volume"}>━ VWAP</button>}</span></div>
@@ -323,7 +328,7 @@ export function App() {
         onPile={() => { endSession(); setOverlay(null); setFilters({ ...DEFAULT_FILTERS, fSeen: 'miss' }); }}
         onOpen={(id) => reopen(id)} />}
       {overlay === 'help' && <Help onClose={closeHelp} />}
-      {overlay === 'flash' && trades && <Flashcards trades={trades} saved={saved} update={updateSaved} filters={filters} fade={fade}
+      {overlay === 'flash' && trades && <Flashcards full={full} onFull={toggleFull} trades={trades} saved={saved} update={updateSaved} filters={filters} fade={fade}
         showTrama={showTrama} showVwap={showVwap} onTrama={setShowTrama} onVwap={setShowVwap} onClose={() => setOverlay(null)} />}
       {overlay === 'charts' && <ChartsDialog onClose={() => setOverlay(null)} onChanged={refreshCharts} />}
     </>

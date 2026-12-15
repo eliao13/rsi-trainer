@@ -2,7 +2,7 @@
 const K = ({ k }: { k: string }) => <kbd>{k}</kbd>;
 
 const SHORTCUTS: [string, [string[], string][]][] = [
-  ['Anywhere', [[['?'], 'This help'], [['H'], 'History'], [['F'], 'Flashcards: quick calls, no replay'], [['Esc'], 'Close History, help or a summary']]],
+  ['Anywhere', [[['?'], 'This help'], [['H'], 'History'], [['F'], 'Flashcards: quick calls, no replay'], [['Z'], 'Full screen on or off'], [['Esc'], 'Close History, help or a summary']]],
   ['The question', [[['D'], 'Size: Daytrade'], [['L'], 'Size: Lotto'], [['C'], 'Calls'], [['P'], 'Puts'], [['K'], 'Skip this trade']]],
   ['The replay', [[['→'], 'Forward 5 minutes'], [['Shift', '→'], 'Forward 15 minutes'], [['S'], 'Sell here'], [['E'], 'Jump to the close']]],
   ['The review', [[['Enter'], 'Next trade (also N or Space)'], [['Drag', 'Wheel'], 'Scroll back and zoom the chart; double-click resets']]],
@@ -48,6 +48,7 @@ export function Help({ onClose }: { onClose: () => void }) {
               <h3>4 · Review</h3>
               <p>See your calls next to his and what each exit would have paid. Trades you get wrong go on the <b>mistakes pile</b>: they come back a day later, and leave after two right answers in a row. Try a <b>Session</b> of 20 trades for a summary at the end.</p>
               <p>Short on time? <b>Flashcards</b> (the F key) skip the replay: make the call, flip, see what he took, how it went and why, next. 20 cards take a few minutes, and misses go on the same pile.</p>
+              <p><b>Full screen</b> (the corner-arrows button, or Z) hides the header and filters, and the browser's bars where it allows. On iPhone, Safari keeps its bars: add the trainer to your home screen (Share, then Add to Home Screen) and open it from there for full screen.</p>
             </li>
           </ol>
           <p className="small">Option prices are model estimates and his results are his own posts; this is a practice tool, not trading advice. Your progress stays in this browser; use Export in History to back it up.</p>

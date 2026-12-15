@@ -31,8 +31,9 @@ kbd { font:600 11px var(--mono); color:var(--dim2); border:1px solid var(--line2
 button.primary kbd { color:#0E1112; border-color:rgba(14,17,18,.5); }
 #stats { margin-left:auto; display:flex; gap:16px; font-size:12px; color:var(--dim); }
 #stats b { display:block; font-size:16px; color:var(--text); }
-#stats .short, #bFlash .short { display:none; }
-@media (max-width:600px) { #bFlash .long { display:none; } #bFlash .short { display:inline; } }
+#stats .short, #bFlash .short, .tf .short { display:none; }
+.tf button { white-space:nowrap; }
+@media (max-width:600px) { #bFlash .long, .tf .long { display:none; } #bFlash .short, .tf .short { display:inline; } }
 #filterToggle { display:none; }
 main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; padding:16px 20px; max-width:1500px; margin:0 auto; }
 aside > .box { margin-bottom:12px; }
@@ -400,3 +401,18 @@ button.link-row:hover .mono { color:var(--accent); }
 /* split view: keep panes compact; drag, wheel and double-click still move the view */
 .split .chartnav { position:absolute; left:8px; bottom:2px; padding:0; gap:4px; background:none; border:0; }
 .split .chartnav .legend-held, .split .chartnav .hint, .split .chartnav button[aria-label] { display:none; }
+/* full screen: no header or filters; the chart takes the room */
+.fullbtn { display:inline-flex; align-items:center; gap:6px; }
+.fullbtn svg { display:block; }
+.headfull { margin-left:auto; }
+.headfull .fullbtn { padding:3px 10px; font-size:13px; }
+body.full header { display:none; }
+@media (max-width:1000px) {
+  body.full canvas { height:clamp(300px, calc(100svh - 300px), 900px); }
+  body.full .split .srow.top canvas { height:clamp(180px, 30svh, 400px); }
+  body.full .split .srow:not(.top) canvas { height:clamp(240px, calc(100svh - 420px), 700px); }
+}
+@media (max-width:700px) {
+  body.full canvas { height:clamp(260px, calc(100svh - 305px), 700px); }
+  #bFull kbd { display:none; }
+}

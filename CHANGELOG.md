@@ -2,6 +2,11 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.20.0
+- Full screen (the corner-arrows button in the header, or Z): hides the header and filters, and the browser's own bars on desktop, Android and iPad, so the chart gets the room. Esc or the Exit button next to the trade's name leaves. Works in Flashcards too
+- Add to Home Screen: the trainer now has an icon and opens without the browser's bars when started from the home screen. On iPhone this is the way to get full screen, since Safari won't hide its bars for a website
+- Phones show shorter timeframe labels (15m, 5m, 1m) so the row fits on one line
+
 ## 2.19.0
 - Split charts: next to the timeframe buttons, pick 1, 3 or 4 charts. 3 shows 4h and 15m on top with 5m below; 4 shows 1D, 4h, 15m and 5m. In the game the 5m pane switches to 1 minute while you play the trade out. The game and Flashcards remember their own choice; phones always show one chart
 - Timeframe buttons now run from highest to lowest: 1D, 4h, 15 min, 5 min, 1 min

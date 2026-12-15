@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { Answer, Filters } from '../types';
 import { pct, tone } from '../lib/format';
 import { APP_BUILT, VERSION_LABEL } from '../version';
+import { FullButton } from './FullButton';
 
-interface Props { filters: Filters; onFilter: (f: Filters) => void; answers: Record<string, Answer>; chartCount: number; onHistory: () => void; onCharts: () => void; inSession: boolean; onSession: () => void; onHelp: () => void; onFlash: () => void }
+interface Props { filters: Filters; onFilter: (f: Filters) => void; answers: Record<string, Answer>; chartCount: number; onHistory: () => void; onCharts: () => void; inSession: boolean; onSession: () => void; onHelp: () => void; onFlash: () => void; full: boolean; onFull: () => void }
 
-export function Header({ filters, onFilter, answers, chartCount, onHistory, onCharts, inSession, onSession, onHelp, onFlash }: Props) {
+export function Header({ filters, onFilter, answers, chartCount, onHistory, onCharts, inSession, onSession, onHelp, onFlash, full, onFull }: Props) {
   const [open, setOpen] = useState(false);
   const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLSelectElement>) => onFilter({ ...filters, [k]: e.target.value });
   return (
@@ -17,6 +18,7 @@ export function Header({ filters, onFilter, answers, chartCount, onHistory, onCh
         <button id="bFlash" onClick={onFlash} title="Quick calls on his entries, 20 cards, no replay"><span className="long">Flashcards</span><span className="short">Cards</span><kbd>F</kbd></button>
         <button id="bHistory" onClick={onHistory}>History<kbd>H</kbd></button>
         <button id="bHelp" onClick={onHelp} aria-label="How to play and keyboard shortcuts" title="How to play (?)">?</button>
+        <FullButton id="bFull" full={full} onToggle={onFull} />
         <button id="bCharts" onClick={onCharts} title="Load RSI Trader's chart screenshots from your device">{chartCount ? `Charts (${chartCount})` : 'Load charts'}</button>
       </div>
       <div id="filters" className={open ? 'open' : ''}>
