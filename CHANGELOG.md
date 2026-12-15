@@ -2,6 +2,9 @@
 
 The version and build are shown next to the title (e.g. `v2.3.0 · a0ad476`) and in History. Quote both when reporting a bug.
 
+## 2.21.0
+- IWM trades now use the US2000 (Russell 2000 index) chart, like SPY on SPX500 and QQQ on NDQ100. It trades around the clock, so the charts show overnight moves and the 4h and daily candles start at 18:00 New York. The 4h and daily RSI at entry for IWM trades was recalculated from US2000, so some readings moved. Option results are unchanged: they still come from IWM itself, and VWAP still uses IWM's volume
+
 ## 2.20.0
 - Full screen (the corner-arrows button in the header, or Z): hides the header and filters, and the browser's own bars on desktop, Android and iPad, so the chart gets the room. Esc or the Exit button next to the trade's name leaves. Works in Flashcards too
 - Add to Home Screen: the trainer now has an icon and opens without the browser's bars when started from the home screen. On iPhone this is the way to get full screen, since Safari won't hide its bars for a website

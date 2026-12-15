@@ -1,0 +1,1 @@
+(window.BEAR_BARS=window.BEAR_BARS||{})["US2000_2024-03"]={"t":[],"o":[],"h":[],"l":[],"c":[],"scale":100};
